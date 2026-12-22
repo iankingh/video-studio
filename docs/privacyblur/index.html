@@ -2103,7 +2103,10 @@
         });
 
         try {
-          for (let t = 0; t <= state.duration; t += stepSec) {
+          // Include the final frame even when the clip length is not a multiple of stepSec.
+          const samples = Math.ceil(state.duration / stepSec);
+          for (let sample = 0; sample <= samples; sample++) {
+            const t = state.duration * sample / samples;
             if (state.cancelRequested) break;
 
             await seekVideoAsync(t);
@@ -2707,7 +2710,7 @@
           shape,
           enabled: true,
           startTime: 0,
-          endTime: Number(state.duration.toFixed(1)),
+          endTime: state.duration,
           keyframes: [{ t: Number(state.currentTime.toFixed(2)), x, y, w, h }]
         };
 
