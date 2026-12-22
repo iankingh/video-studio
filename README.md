@@ -1,0 +1,43 @@
+# Video Studio
+
+[開啟影片工作室](https://iankingh.github.io/video-studio/)
+
+兩款繁體中文影片工具都在瀏覽器中運作。選取的影片和音訊只在裝置上處理，不會傳送到伺服器。網站從同一個來源載入程式、圖示及人臉偵測模型。
+
+| 工具 | 功能 |
+| --- | --- |
+| [DualCut Pro Studio](https://iankingh.github.io/video-studio/dualcut/) | 剪輯多個片段、交換順序、加入轉場、字幕與配樂，合併下載 |
+| [PrivacyBlur Studio](https://iankingh.github.io/video-studio/privacyblur/) | 掃描人臉、調整人物軌道，或以手動框選和關鍵影格遮蔽敏感資訊 |
+
+## 使用方式
+
+1. 先用內建範例試玩，或匯入裝置上的影片。建議使用桌面版 Chrome 或 Edge。
+2. 需要兩種工具時，先用 DualCut 合併並下載影片，再將檔案匯入 PrivacyBlur。離開頁面前請先下載成果，編輯狀態不會自動儲存。
+3. 在 PrivacyBlur 啟用自動人臉模糊時，請先掃描全片，確認各個人物軌道的狀態。若只需要手動畫框，可關閉自動模糊。
+4. 匯出時請保持分頁在前景。輸出為 MP4 或 WebM，取決於瀏覽器的 MediaRecorder 編碼支援。長影片及高解析度影片需要較多記憶體。
+
+**分享前請檢查匯出的整段影片。** 自動偵測可能漏掉側臉、快速移動的人物或短暫出現的畫面。必要時加上手動色塊。原音可能包含個人資訊，可在匯出設定中關閉保留原音。
+
+## 本機開發與部署
+
+網站靜態檔案位於 `docs/`。從專案根目錄啟動本機伺服器即可使用，無須安裝前端套件。
+
+```sh
+python3 -m http.server 8000 --directory docs --bind 127.0.0.1
+```
+
+開啟 [本機首頁](http://127.0.0.1:8000/)。請透過 HTTP 或 HTTPS 載入模型。若在編輯器新增 Tailwind 類別，請重新產生樣式並提交變更。
+
+```sh
+npx --yes tailwindcss@3.4.17 -o docs/assets/tailwind.css --minify
+```
+
+GitHub Pages 從 `main` 分支的 `/docs` 發布。首頁及兩個編輯器皆使用相對路徑，可部署到子目錄。
+
+## 第三方資源
+
+下列瀏覽器資源與授權文件存放在 [docs/assets/vendor](docs/assets/vendor/)。
+
+- Tailwind CSS 3.4.17 編譯樣式與 Lucide 0.460.0 圖示，見 [Tailwind 授權](docs/assets/vendor/tailwindcss.txt) 和 [Lucide 授權](docs/assets/vendor/lucide.txt)。
+- ONNX Runtime Web 1.17.3 的單執行緒 WASM 與 [OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) 模型，見 [ONNX Runtime 授權](docs/assets/vendor/ort.txt)、[第三方聲明](docs/assets/vendor/ort-notices.txt) 和 [YuNet 授權](docs/assets/vendor/yunet.txt)。
+- 備用引擎採用 TensorFlow.js 4.22.0、@tensorflow-models/blazeface 0.1.0 與 [BlazeFace 模型](https://tfhub.dev/tensorflow/tfjs-model/blazeface/1/default/1)，見 [Apache 2.0](docs/assets/vendor/apache-2.0.txt)。

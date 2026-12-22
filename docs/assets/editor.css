@@ -1,0 +1,29 @@
+.tool-home {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 40px;
+  color: #cbd5e1;
+  border-radius: 8px;
+}
+.tool-home:hover { background: #263146; color: white; }
+.tool-home:focus-visible { outline: 2px solid #90bbff; }
+@media (max-width: 639px) {
+  header.sticky { position: static; }
+  header > div:first-child { height: auto; flex-wrap: wrap; padding-block: 10px; }
+  header > div:first-child > div:last-child { width: 100%; justify-content: space-between; gap: 4px; }
+  header button { padding-inline: 8px !important; min-height: 40px; }
+  #btnLoadDemo span { display: inline; }
+  #btnExport { flex: 1; justify-content: center; }
+  #btnExport span { font-size: 0; }
+  #btnExport span::after { content: "匯出"; font-size: 12px; }
+  #btnLoadDemo, #btnUpload, #btnExportHeader { justify-content: center; flex-grow: 1; }
+  #btnAddClips { white-space: nowrap; }
+}
+@media (max-width: 639px) {
+  .canvas-backdrop:has(#canvasEmptyState:not(.hidden)) { min-height: 245px; }
+  #canvasEmptyState { padding: 12px; }
+  #canvasEmptyState > div:first-child { width: 42px; height: 42px; }
+  #btnHeroDemo, #btnHeroUpload { padding-inline: 11px; }
+}
