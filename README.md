@@ -2,17 +2,18 @@
 
 [開啟影片工作室](https://iankingh.github.io/video-studio/)
 
-兩款繁體中文影片工具都在瀏覽器中運作。選取的影片和音訊只在裝置上處理，不會傳送到伺服器。網站從同一個來源載入程式、圖示及人臉偵測模型。
+三款繁體中文影片工具都在瀏覽器中運作。選取的影片和音訊只在裝置上處理，不會傳送到伺服器。網站從同一個來源載入程式、圖示及人臉偵測模型。
 
 | 工具 | 功能 |
 | --- | --- |
 | [DualCut Pro Studio](https://iankingh.github.io/video-studio/dualcut/) | 剪輯多個片段、交換順序、加入轉場、字幕與配樂，合併下載 |
 | [PrivacyBlur Studio](https://iankingh.github.io/video-studio/privacyblur/) | 掃描人臉、調整人物軌道，或以手動框選和關鍵影格遮蔽敏感資訊 |
+| [AutoCut Studio](https://iankingh.github.io/video-studio/autocut/) | 自動去靜音停頓、抓精彩高光、場景鏡頭分割、音樂卡點自動剪輯並匯出 |
 
 ## 使用方式
 
 1. 先用內建範例試玩，或匯入裝置上的影片。建議使用桌面版 Chrome 或 Edge。
-2. 需要兩種工具時，先用 DualCut 合併並下載影片，再將檔案匯入 PrivacyBlur。離開頁面前請先下載成果，編輯狀態不會自動儲存。
+2. 需要串接多項處理時，可先用 AutoCut 自動去靜音或抓高光並下載，再匯入 DualCut 加字幕配樂或 PrivacyBlur 遮蔽隱私。離開頁面前請先下載成果，編輯狀態不會自動儲存。
 3. 在 PrivacyBlur 啟用自動人臉模糊時，請先掃描全片，確認各個人物軌道的狀態。若只需要手動畫框，可關閉自動模糊。
 4. 匯出時請保持分頁在前景。輸出為 MP4 或 WebM，取決於瀏覽器的 MediaRecorder 編碼支援。長影片及高解析度影片需要較多記憶體。
 

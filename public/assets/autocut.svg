@@ -1,0 +1,70 @@
+<svg viewBox="0 0 600 270" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <linearGradient id="acSky" x2="0" y2="1">
+   <stop stop-color="#1e243d"/>
+   <stop offset=".42" stop-color="#7c4749"/>
+   <stop offset=".72" stop-color="#e38d4f"/>
+   <stop offset="1" stop-color="#ffd98a"/>
+  </linearGradient>
+  <linearGradient id="acGlow" x2="1" y2="0">
+   <stop stop-color="#fbbf24"/>
+   <stop offset="1" stop-color="#f97316"/>
+  </linearGradient>
+  <pattern id="acHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+   <path stroke="#fb7185" stroke-width="1.5" opacity=".45" d="M0 0v8"/>
+  </pattern>
+  <pattern id="acTicks" width="16" height="8" patternUnits="userSpaceOnUse">
+   <path stroke="#fde68a" opacity=".6" d="M1 0v5"/>
+  </pattern>
+ </defs>
+ <path fill="url(#acSky)" d="M0 0h600v200H0z"/>
+ <circle cx="300" cy="116" r="56" fill="#fff3c4" opacity=".92"/>
+ <circle cx="300" cy="116" r="82" fill="#fde68a" opacity=".22"/>
+ <path fill="#ffe6b5" opacity=".45" d="M24 58h172l-62-7-48 2zm340-16h210v10l-75-4-54 3zm-112 40h180l-68-6-36 3z"/>
+ <path fill="#4a3142" d="M0 132l58-22 46 14 48-28 60 20 52-18 68 24 56-30 62 22 72-26 78 24v82H0z"/>
+ <path fill="#281f33" d="M0 156h42v-34h34v20h28v-42h40v48h34v-26h28v34h48v-28h36v32h62v-36h44v24h36v-44h48v38h38v-22h82v78H0z"/>
+ <g fill="#ffd27d" opacity=".65">
+  <rect x="52" y="130" width="6" height="10" rx="1"/><rect x="64" y="130" width="6" height="10" rx="1"/>
+  <rect x="114" y="108" width="7" height="12" rx="1"/><rect x="128" y="108" width="7" height="12" rx="1"/>
+  <rect x="444" y="114" width="7" height="11" rx="1"/><rect x="458" y="114" width="7" height="11" rx="1"/>
+  <rect x="444" y="132" width="7" height="11" rx="1"/><rect x="364" y="132" width="6" height="10" rx="1"/>
+ </g>
+ <!-- Subtle Sparkle Icon in Sky -->
+ <path d="M474 44l4 12 12 4-12 4-4 12-4-12-12-4 12-4z" fill="#fef08a"/>
+ <path d="M124 48l2.5 7.5 7.5 2.5-7.5 2.5-2.5 7.5-2.5-7.5-7.5-2.5 7.5-2.5z" fill="#fde68a" opacity=".85"/>
+
+ <!-- Intelligent AutoCut Waveform Strip -->
+ <path fill="#111522" d="M0 186h600v84H0z"/>
+ <path fill="url(#acTicks)" d="M0 192h600v8H0z"/>
+
+ <!-- Kept Segment 1 -->
+ <rect x="18" y="207" width="128" height="48" rx="7" fill="#3b2c15" stroke="#fbbf24" stroke-width="2"/>
+ <!-- Cut Silence Gap 1 -->
+ <rect x="152" y="207" width="64" height="48" rx="6" fill="url(#acHatch)" stroke="#fb7185" stroke-dasharray="4 3" stroke-width="1.5"/>
+ <!-- Kept Segment 2 (Highlight Peak) -->
+ <rect x="222" y="207" width="166" height="48" rx="7" fill="url(#acGlow)" opacity=".28"/>
+ <rect x="222" y="207" width="166" height="48" rx="7" fill="none" stroke="#fbbf24" stroke-width="2.2"/>
+ <!-- Cut Silence Gap 2 -->
+ <rect x="394" y="207" width="54" height="48" rx="6" fill="url(#acHatch)" stroke="#fb7185" stroke-dasharray="4 3" stroke-width="1.5"/>
+ <!-- Kept Segment 3 -->
+ <rect x="454" y="207" width="128" height="48" rx="7" fill="#173832" stroke="#34d399" stroke-width="2"/>
+
+ <!-- Waveform Bars Inside Segments -->
+ <path d="M28 231h10l4-10 4 18 5-22 4 24 5-16 4 12 5-18 4 22 5-14 4 10 5-16 4 18 5-10 4 6h10" stroke="#fde68a" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M162 231h44" stroke="#fda4af" stroke-width="2" opacity=".6" stroke-dasharray="3 4"/>
+ <path d="M232 231h8l4-16 5 28 5-32 5 34 5-26 5 22 5-30 5 34 5-24 5 20 5-28 5 30 5-22 5 18 5-24 4 16 5-10h8" stroke="#fef08a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M404 231h34" stroke="#fda4af" stroke-width="2" opacity=".6" stroke-dasharray="3 4"/>
+ <path d="M464 231h10l4-11 4 18 5-20 4 22 5-14 4 10 5-17 4 20 5-12 4 11 5-16 4 17 5-11 4 7h10" stroke="#a7f3d0" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+ <!-- Threshold Line + Beat Diamonds -->
+ <path d="M14 239h572" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5 4" opacity=".8"/>
+ <g fill="#fbbf24">
+  <polygon points="149,198 154,203 149,208 144,203"/>
+  <polygon points="219,198 224,203 219,208 214,203"/>
+  <polygon points="391,198 396,203 391,208 386,203"/>
+  <polygon points="451,198 456,203 451,208 446,203"/>
+ </g>
+ <!-- Playhead -->
+ <path d="M294 178h16v11l-8 8-8-8Z" fill="#ffffff"/>
+ <path d="M302 197v73" stroke="#ffffff" stroke-width="2.8"/>
+</svg>
