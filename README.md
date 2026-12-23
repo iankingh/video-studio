@@ -20,24 +20,24 @@
 
 ## 本機開發與部署
 
-網站靜態檔案位於 `docs/`。從專案根目錄啟動本機伺服器即可使用，無須安裝前端套件。
+網站靜態檔案位於 `public/`（`docs/` 僅存放 Markdown 文件，見 [docs/README.md](docs/README.md)）。從專案根目錄啟動本機伺服器即可使用，無須安裝前端套件。
 
 ```sh
-python3 -m http.server 8000 --directory docs --bind 127.0.0.1
+python3 -m http.server 8000 --directory public --bind 127.0.0.1
 ```
 
 開啟 [本機首頁](http://127.0.0.1:8000/)。請透過 HTTP 或 HTTPS 載入模型。若在編輯器新增 Tailwind 類別，請重新產生樣式並提交變更。
 
 ```sh
-npx --yes tailwindcss@3.4.17 -o docs/assets/tailwind.css --minify
+npx --yes tailwindcss@3.4.17 -o public/assets/tailwind.css --minify
 ```
 
-GitHub Pages 從 `main` 分支的 `/docs` 發布。首頁及兩個編輯器皆使用相對路徑，可部署到子目錄。
+GitHub Pages 透過 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) 從 `main` 分支的 `public/` 自動發布（請在儲存庫 **Settings → Pages** 將 Source 設為 **GitHub Actions**）。首頁及兩個編輯器皆使用相對路徑，可部署到子目錄。
 
 ## 第三方資源
 
-下列瀏覽器資源與授權文件存放在 [docs/assets/vendor](docs/assets/vendor/)。
+下列瀏覽器資源與授權文件存放在 [public/assets/vendor](public/assets/vendor/)。
 
-- Tailwind CSS 3.4.17 編譯樣式與 Lucide 0.460.0 圖示，見 [Tailwind 授權](docs/assets/vendor/tailwindcss.txt) 和 [Lucide 授權](docs/assets/vendor/lucide.txt)。
-- ONNX Runtime Web 1.17.3 的單執行緒 WASM 與 [OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) 模型，見 [ONNX Runtime 授權](docs/assets/vendor/ort.txt)、[第三方聲明](docs/assets/vendor/ort-notices.txt) 和 [YuNet 授權](docs/assets/vendor/yunet.txt)。
-- 備用引擎採用 TensorFlow.js 4.22.0、@tensorflow-models/blazeface 0.1.0 與 [BlazeFace 模型](https://tfhub.dev/tensorflow/tfjs-model/blazeface/1/default/1)，見 [Apache 2.0](docs/assets/vendor/apache-2.0.txt)。
+- Tailwind CSS 3.4.17 編譯樣式與 Lucide 0.460.0 圖示，見 [Tailwind 授權](public/assets/vendor/tailwindcss.txt) 和 [Lucide 授權](public/assets/vendor/lucide.txt)。
+- ONNX Runtime Web 1.17.3 的單執行緒 WASM 與 [OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) 模型，見 [ONNX Runtime 授權](public/assets/vendor/ort.txt)、[第三方聲明](public/assets/vendor/ort-notices.txt) 和 [YuNet 授權](public/assets/vendor/yunet.txt)。
+- 備用引擎採用 TensorFlow.js 4.22.0、@tensorflow-models/blazeface 0.1.0 與 [BlazeFace 模型](https://tfhub.dev/tensorflow/tfjs-model/blazeface/1/default/1)，見 [Apache 2.0](public/assets/vendor/apache-2.0.txt)。

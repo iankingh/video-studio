@@ -18,6 +18,19 @@ async function videoDuration(video) {
   });
   if (video.src !== url) return 0;
   const end = Number.isFinite(video.duration) ? video.duration : video.currentTime;
-  video.currentTime = 0;
+  if (video.currentTime !== 0) {
+    await new Promise(resolve => {
+      const timer = setTimeout(finish, 1500);
+      function finish() {
+        clearTimeout(timer);
+        video.removeEventListener('seeked', finish);
+        video.removeEventListener('error', finish);
+        resolve();
+      }
+      video.addEventListener('seeked', finish);
+      video.addEventListener('error', finish);
+      video.currentTime = 0;
+    });
+  }
   return end > 0 && end < 1e9 ? end : 0;
 }
