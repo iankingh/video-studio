@@ -1,0 +1,3260 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoCut Studio — 智慧自動剪片工作站</title>
+  <meta name="description" content="在瀏覽器本機完成自動去靜音、抓精彩高光、場景鏡頭分割與音樂卡點自動剪輯。影片不上傳，即時預覽並匯出。">
+  <link rel="icon" href="../assets/logo.svg">
+  <link rel="stylesheet" href="../assets/tailwind.css">
+  <link rel="stylesheet" href="../assets/editor.css">
+  <script src="../assets/vendor/lucide.min.js"></script>
+  <script src="../assets/media.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #0B0D12;
+      color: #F1F5F9;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #272E3F;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      background: #F59E0B;
+      border: 2px solid #F1F5F9;
+      margin-top: -4.5px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+    input[type="range"].accent-emerald::-webkit-slider-thumb { background: #10B981; }
+    input[type="range"].accent-blue::-webkit-slider-thumb { background: #3B82F6; }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #272E3F;
+      border: none;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      background: #F59E0B;
+      border: 2px solid #F1F5F9;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].accent-emerald::-moz-range-thumb { background: #10B981; }
+    input[type="range"].accent-blue::-moz-range-thumb { background: #3B82F6; }
+    #timelineWrap { touch-action: none; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0B0D12; }
+    ::-webkit-scrollbar-thumb { background: #272E3F; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3B465E; }
+    .drop-active {
+      border-color: #F59E0B !important;
+      background-color: rgba(245, 158, 11, 0.14) !important;
+    }
+    .canvas-backdrop {
+      background-image:
+        linear-gradient(45deg, #141821 25%, transparent 25%),
+        linear-gradient(-45deg, #141821 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #141821 75%),
+        linear-gradient(-45deg, transparent 75%, #141821 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+      background-color: #0E1118;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Hidden Media Pool -->
+  <div id="mediaPool" class="hidden"></div>
+  <audio id="bgmAudioEl" class="hidden" crossorigin="anonymous" preload="auto"></audio>
+
+  <!-- Hidden File Inputs -->
+  <input id="fileInputVideos" type="file" accept="video/*" multiple class="hidden">
+  <input id="fileInputBgm" type="file" accept="audio/*" class="hidden">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-studio-panel/95 backdrop-blur border-b border-studio-border px-4 py-2.5">
+    <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <a href="../" class="tool-home" aria-label="回到影片工具首頁" title="回到影片工具首頁">
+          <i data-lucide="arrow-left" class="w-5 h-5"></i>
+        </a>
+        <div class="w-9 h-9 rounded-lg bg-amber-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
+          <i data-lucide="wand-2" class="w-5 h-5 text-slate-950"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-bold tracking-tight text-slate-100 leading-tight">AutoCut Studio</h1>
+            <span id="headerStatsBadge" class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/35 text-[10px] font-mono text-amber-300">尚未載入影片</span>
+          </div>
+          <p class="text-xs text-slate-400">自動去靜音、高光偵測、場景分割與音樂卡點 · 全程本機處理</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnLoadDemo" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+          <span>載入測試範例</span>
+        </button>
+
+        <button id="btnExportEdl" type="button" aria-label="匯出時間表"
+          class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          title="匯出剪輯時間點清單 (EDL / JSON)">
+          <i data-lucide="file-code-2" class="w-4 h-4 text-sky-400"></i>
+          <span class="hidden sm:inline">匯出時間表</span>
+        </button>
+
+        <button id="btnResetAll" type="button" aria-label="重置"
+          class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-300 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          title="清除所有素材與分析結果">
+          <i data-lucide="rotate-ccw" class="w-4 h-4 text-slate-400"></i>
+          <span class="hidden sm:inline">重置</span>
+        </button>
+
+        <button id="btnExport" type="button"
+          class="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/25 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>匯出精剪影片</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1680px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left Column: Mode Selector, Source Bin, Mode Parameters & Export Settings -->
+    <aside class="lg:col-span-4 flex flex-col gap-4 order-2 lg:order-1">
+
+      <!-- Mode Picker Card -->
+      <section class="bg-studio-panel border border-studio-border rounded-xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-amber-400"></i>
+            自動剪片模式
+          </h2>
+          <span id="modeHintPill" class="text-[11px] text-amber-300 font-medium">音軌波形分析</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2" role="tablist" aria-label="自動剪片模式選擇">
+          <button id="modeBtnSilence" data-mode="silence" type="button" role="tab" aria-selected="true"
+            class="mode-btn text-left p-2.5 rounded-xl border transition cursor-pointer bg-amber-500/15 border-amber-500/60 text-slate-100">
+            <div class="flex items-center gap-2 mb-1">
+              <i data-lucide="volume-x" class="w-4 h-4 text-amber-400 shrink-0"></i>
+              <span class="text-xs font-bold">自動去靜音</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug">刪減停頓與氣口空白</p>
+          </button>
+
+          <button id="modeBtnHighlights" data-mode="highlights" type="button" role="tab" aria-selected="false"
+            class="mode-btn text-left p-2.5 rounded-xl border transition cursor-pointer bg-studio-card/70 border-studio-border text-slate-300 hover:bg-studio-hover">
+            <div class="flex items-center gap-2 mb-1">
+              <i data-lucide="flame" class="w-4 h-4 text-orange-400 shrink-0"></i>
+              <span class="text-xs font-bold">抓精彩高光</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug">依音量與動態挑精華</p>
+          </button>
+
+          <button id="modeBtnScenes" data-mode="scenes" type="button" role="tab" aria-selected="false"
+            class="mode-btn text-left p-2.5 rounded-xl border transition cursor-pointer bg-studio-card/70 border-studio-border text-slate-300 hover:bg-studio-hover">
+            <div class="flex items-center gap-2 mb-1">
+              <i data-lucide="clapperboard" class="w-4 h-4 text-sky-400 shrink-0"></i>
+              <span class="text-xs font-bold">場景鏡頭分割</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug">自動偵測畫面切換點</p>
+          </button>
+
+          <button id="modeBtnBeatSync" data-mode="beatsync" type="button" role="tab" aria-selected="false"
+            class="mode-btn text-left p-2.5 rounded-xl border transition cursor-pointer bg-studio-card/70 border-studio-border text-slate-300 hover:bg-studio-hover">
+            <div class="flex items-center gap-2 mb-1">
+              <i data-lucide="music" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+              <span class="text-xs font-bold">音樂卡點剪輯</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug">跟著配樂節拍自動切</p>
+          </button>
+        </div>
+      </section>
+
+      <!-- Source Media Bin -->
+      <section class="bg-studio-panel border border-studio-border rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
+            <i data-lucide="film" class="w-4 h-4 text-amber-400"></i>
+            影片素材
+            <span id="sourceCountTag" class="text-[11px] font-mono text-slate-400">(0)</span>
+          </h2>
+          <button id="btnAddClips" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 transition cursor-pointer">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>新增影片</span>
+          </button>
+        </div>
+
+        <div id="multiDropZone" role="button" tabindex="0" aria-label="拖曳影片至此處或點擊新增影片"
+          class="rounded-xl border border-dashed border-studio-border bg-studio-bg/60 px-3 py-2.5 text-center transition hover:border-amber-500/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
+          <p class="text-xs text-slate-300 font-medium">拖曳影片至此處，或點擊「新增影片」</p>
+          <p id="sourceDropHint" class="text-[11px] text-slate-500 mt-0.5">支援 MP4 / WebM / MOV · 音樂卡點支援一次匯入多支素材</p>
+        </div>
+
+        <div id="sourceListContainer" class="space-y-1.5 max-h-[168px] overflow-y-auto pr-0.5"></div>
+      </section>
+
+      <!-- Mode-Specific Parameters & Action Button -->
+      <section class="bg-studio-panel border border-studio-border rounded-xl p-3.5 space-y-3.5 flex-1 flex flex-col">
+        <div class="flex items-center justify-between">
+          <h2 id="paramsTitle" class="text-sm font-semibold text-slate-100 flex items-center gap-2">
+            <i data-lucide="settings-2" class="w-4 h-4 text-amber-400"></i>
+            去靜音參數
+          </h2>
+          <span id="analysisStatusBadge" class="text-[11px] font-mono text-slate-400">等待分析</span>
+        </div>
+
+        <!-- PANEL 1: Silence Removal -->
+        <div id="panelSilence" class="space-y-3">
+          <div class="bg-studio-card/60 border border-studio-border rounded-lg p-3 space-y-3">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderSilenceDb" class="text-slate-300 font-medium">靜音門檻 (dBFS)</label>
+                <span id="valSilenceDb" class="font-mono text-amber-300 tabular-nums">-32 dB</span>
+              </div>
+              <input id="sliderSilenceDb" type="range" min="-55" max="-12" step="1" value="-32" class="w-full">
+              <p class="text-[10px] text-slate-500">數值越高越積極刪減（例如 -26 dB）；環境雜音較大時可調高。</p>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderMinSilence" class="text-slate-300 font-medium">最短靜音停頓</label>
+                <span id="valMinSilence" class="font-mono text-slate-200 tabular-nums">0.45 秒</span>
+              </div>
+              <input id="sliderMinSilence" type="range" min="0.15" max="2.0" step="0.05" value="0.45" class="w-full">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderSilencePad" class="text-slate-300 font-medium">語音前後緩衝留白</label>
+                <span id="valSilencePad" class="font-mono text-slate-200 tabular-nums">0.12 秒</span>
+              </div>
+              <input id="sliderSilencePad" type="range" min="0" max="0.45" step="0.02" value="0.12" class="w-full">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderMinSpeech" class="text-slate-300 font-medium">最短保留語音</label>
+                <span id="valMinSpeech" class="font-mono text-slate-200 tabular-nums">0.25 秒</span>
+              </div>
+              <input id="sliderMinSpeech" type="range" min="0.10" max="1.20" step="0.05" value="0.25" class="w-full">
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: Highlights -->
+        <div id="panelHighlights" class="hidden space-y-3">
+          <div class="bg-studio-card/60 border border-studio-border rounded-lg p-3 space-y-3">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderHighlightRatio" class="text-slate-300 font-medium">目標精華比例</label>
+                <span id="valHighlightRatio" class="font-mono text-amber-300 tabular-nums">40%</span>
+              </div>
+              <input id="sliderHighlightRatio" type="range" min="15" max="80" step="5" value="40" class="w-full">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderHighlightClipLen" class="text-slate-300 font-medium">單段高光長度</label>
+                <span id="valHighlightClipLen" class="font-mono text-slate-200 tabular-nums">2.4 秒</span>
+              </div>
+              <input id="sliderHighlightClipLen" type="range" min="1.0" max="8.0" step="0.2" value="2.4" class="w-full">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderAudioWeight" class="text-slate-300 font-medium">評分權重（畫面 ↔ 音量）</label>
+                <span id="valAudioWeight" class="font-mono text-slate-200 tabular-nums">均衡 50/50</span>
+              </div>
+              <input id="sliderAudioWeight" type="range" min="0" max="100" step="5" value="50" class="w-full accent-blue">
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <label for="selectHighlightOrder" class="text-xs text-slate-300 font-medium">精華排列順序</label>
+              <select id="selectHighlightOrder"
+                class="bg-studio-bg border border-studio-border rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                <option value="time">依原片時間順序</option>
+                <option value="score">依精彩分數高低</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 3: Scene Split -->
+        <div id="panelScenes" class="hidden space-y-3">
+          <div class="bg-studio-card/60 border border-studio-border rounded-lg p-3 space-y-3">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderSceneSens" class="text-slate-300 font-medium">鏡頭切換靈敏度</label>
+                <span id="valSceneSens" class="font-mono text-sky-300 tabular-nums">60%</span>
+              </div>
+              <input id="sliderSceneSens" type="range" min="15" max="95" step="5" value="60" class="w-full accent-blue">
+              <p class="text-[10px] text-slate-500">結合色彩直方圖與像素差分偵測轉場，數值越高切分越細。</p>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderMinScene" class="text-slate-300 font-medium">最短鏡頭長度</label>
+                <span id="valMinScene" class="font-mono text-slate-200 tabular-nums">1.2 秒</span>
+              </div>
+              <input id="sliderMinScene" type="range" min="0.5" max="5.0" step="0.1" value="1.2" class="w-full accent-blue">
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 4: Beat Sync -->
+        <div id="panelBeatSync" class="hidden space-y-3">
+          <div class="bg-studio-card/60 border border-studio-border rounded-lg p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="disc-3" class="w-3.5 h-3.5 text-emerald-400"></i>
+                節奏配樂 (BGM)
+              </span>
+              <span id="bgmBpmBadge" class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">未載入</span>
+            </div>
+
+            <div id="bgmNameDisplay" class="text-[11px] text-slate-400 truncate">請匯入音樂檔，或一鍵生成 120 BPM 內建節奏</div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnUploadBgm" type="button"
+                class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-studio-bg hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer">
+                <i data-lucide="upload" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>匯入音樂</span>
+              </button>
+              <button id="btnGenBeatBgm" type="button"
+                class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-medium text-emerald-300 transition cursor-pointer">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>生成 120 BPM</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-studio-card/60 border border-studio-border rounded-lg p-3 space-y-3">
+            <div class="flex items-center justify-between">
+              <label for="selectBeatEvery" class="text-xs text-slate-300 font-medium">切換節奏密度</label>
+              <select id="selectBeatEvery"
+                class="bg-studio-bg border border-studio-border rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                <option value="1">每 1 拍切換（快節奏）</option>
+                <option value="2" selected>每 2 拍切換（標準動感）</option>
+                <option value="4">每 4 拍切換（舒緩敘事）</option>
+              </select>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderBeatSens" class="text-slate-300 font-medium">鼓點偵測靈敏度</label>
+                <span id="valBeatSens" class="font-mono text-emerald-300 tabular-nums">65%</span>
+              </div>
+              <input id="sliderBeatSens" type="range" min="20" max="95" step="5" value="65" class="w-full accent-emerald">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sliderBeatMaxDur" class="text-slate-300 font-medium">卡點輸出上限</label>
+                <span id="valBeatMaxDur" class="font-mono text-slate-200 tabular-nums">12 秒</span>
+              </div>
+              <input id="sliderBeatMaxDur" type="range" min="4" max="60" step="1" value="12" class="w-full accent-emerald">
+            </div>
+
+            <div class="flex items-center justify-between pt-0.5">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input id="chkBeatKeepOrigAudio" type="checkbox" class="rounded border-studio-border bg-studio-bg text-emerald-500">
+                <span>混入影片原音 (30%)</span>
+              </label>
+              <span id="valBgmVol" class="text-[11px] font-mono text-emerald-300">配樂 85%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Run Analysis CTA -->
+        <button id="btnRunAnalyze" type="button"
+          class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          <i data-lucide="cpu" class="w-4 h-4"></i>
+          <span id="btnRunAnalyzeLabel">開始本機智慧分析並自動剪片</span>
+        </button>
+
+        <!-- Compact Export Settings -->
+        <div class="mt-auto pt-3 border-t border-studio-border space-y-2.5">
+          <div class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+            <i data-lucide="sliders" class="w-3.5 h-3.5 text-slate-400"></i>
+            輸出規格
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="selectResolution" class="block text-[10px] text-slate-400 mb-1">畫布比例與解析度</label>
+              <select id="selectResolution"
+                class="w-full bg-studio-bg border border-studio-border rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                <option value="source">跟隨原片比例</option>
+                <option value="1280x720" selected>1280×720 (16:9)</option>
+                <option value="1920x1080">1920×1080 (1080p)</option>
+                <option value="1080x1920">1080×1920 (9:16 短影音)</option>
+                <option value="1080x1080">1080×1080 (1:1 方形)</option>
+              </select>
+            </div>
+            <div>
+              <label for="selectTransition" class="block text-[10px] text-slate-400 mb-1">片段銜接轉場</label>
+              <select id="selectTransition"
+                class="w-full bg-studio-bg border border-studio-border rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                <option value="0" selected>俐落硬切 (0s)</option>
+                <option value="0.2">快速淡入淡出 (0.2s)</option>
+                <option value="0.4">柔和交疊 (0.4s)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="selectFitMode" class="block text-[10px] text-slate-400 mb-1">畫面縮放適配</label>
+              <select id="selectFitMode"
+                class="w-full bg-studio-bg border border-studio-border rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                <option value="contain">完整顯示（留黑邊）</option>
+                <option value="cover">滿版裁切（適合直式）</option>
+              </select>
+            </div>
+            <div>
+              <label for="selectFps" class="block text-[10px] text-slate-400 mb-1">輸出幀率</label>
+              <select id="selectFps"
+                class="w-full bg-studio-bg border border-studio-border rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                <option value="30" selected>30 FPS（穩定）</option>
+                <option value="60">60 FPS（流暢）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Column: Live Preview Canvas + Visual Analysis Timeline + Editable Segment List -->
+    <section class="lg:col-span-8 flex flex-col gap-4 order-1 lg:order-2">
+
+      <!-- Preview Canvas & Transport -->
+      <div class="bg-studio-panel border border-studio-border rounded-xl p-3.5 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div class="inline-flex rounded-lg bg-studio-bg border border-studio-border p-0.5" role="group" aria-label="預覽模式切換">
+              <button id="btnViewCut" type="button"
+                class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer">
+                精剪預覽
+              </button>
+              <button id="btnViewOrig" type="button"
+                class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer">
+                原片對照
+              </button>
+            </div>
+            <span id="previewMetaText" class="text-xs text-slate-400 hidden sm:inline">僅播放保留片段</span>
+          </div>
+
+          <!-- Savings Summary Metrics -->
+          <div id="summaryMetrics" class="flex items-center gap-2 text-[11px] font-mono">
+            <span class="px-2 py-1 rounded bg-studio-card border border-studio-border text-slate-300">原長 <strong id="metricOrigDur" class="text-white">00:00.0</strong></span>
+            <span class="px-2 py-1 rounded bg-amber-500/15 border border-amber-500/35 text-amber-200">精剪 <strong id="metricCutDur" class="text-amber-300">00:00.0</strong></span>
+            <span id="metricSavedBadge" class="hidden sm:inline-block px-2 py-1 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">精簡 0%</span>
+          </div>
+        </div>
+
+        <!-- Stage -->
+        <div class="relative w-full aspect-video max-h-[460px] rounded-xl overflow-hidden border border-studio-border canvas-backdrop flex items-center justify-center">
+          <canvas id="previewCanvas" width="1280" height="720" class="max-w-full max-h-full object-contain"></canvas>
+
+          <!-- Empty State Hero -->
+          <div id="canvasEmptyState" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-studio-bg/85 backdrop-blur-sm">
+            <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mb-3">
+              <i data-lucide="wand-2" class="w-7 h-7 text-amber-400"></i>
+            </div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-100 mb-1">匯入影片，一鍵自動精剪</h2>
+            <p class="text-xs sm:text-sm text-slate-400 max-w-md mb-4">
+              支援自動去靜音、抓精彩高光、場景鏡頭分割與音樂卡點。所有音訊波形與畫面分析皆在你的瀏覽器本機運算。
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-2.5">
+              <button id="btnHeroUpload" type="button"
+                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition cursor-pointer">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>選取本機影片</span>
+              </button>
+              <button id="btnHeroDemo" type="button"
+                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-semibold text-slate-200 transition cursor-pointer">
+                <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+                <span>試玩智慧範例影片</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Segment Overlay Tag -->
+          <div id="liveSegmentPill" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-950/75 border border-white/10 backdrop-blur text-[11px] font-medium text-slate-100 pointer-events-none"></div>
+        </div>
+
+        <!-- Transport Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+          <div class="flex items-center gap-1.5">
+            <button id="btnPlayPause" type="button" aria-label="播放或暫停"
+              class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer disabled:opacity-40">
+              <i id="iconPlayPause" data-lucide="play" class="w-4 h-4 fill-current"></i>
+            </button>
+            <button id="btnPrevSeg" type="button" aria-label="上一段" title="跳至上一個片段"
+              class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-slate-200 transition cursor-pointer disabled:opacity-40">
+              <i data-lucide="skip-back" class="w-4 h-4"></i>
+            </button>
+            <button id="btnNextSeg" type="button" aria-label="下一段" title="跳至下一個片段"
+              class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-slate-200 transition cursor-pointer disabled:opacity-40">
+              <i data-lucide="skip-forward" class="w-4 h-4"></i>
+            </button>
+            <div class="ml-1.5 text-xs font-mono tabular-nums text-slate-200">
+              <span id="timeCurrent">00:00.0</span>
+              <span class="text-slate-500"> / </span>
+              <span id="timeTotal" class="text-slate-400">00:00.0</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 text-[11px] text-slate-400">
+            <span class="hidden md:inline">快捷鍵：<kbd class="px-1.5 py-0.5 rounded bg-studio-card border border-studio-border text-slate-300">Space</kbd> 播放/暫停 · <kbd class="px-1.5 py-0.5 rounded bg-studio-card border border-studio-border text-slate-300">←</kbd><kbd class="px-1.5 py-0.5 rounded bg-studio-card border border-studio-border text-slate-300">→</kbd> 切換片段</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual Analysis Timeline (Waveform / Motion / Scenes / Beats) -->
+      <div class="bg-studio-panel border border-studio-border rounded-xl p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="text-xs font-semibold text-slate-100 flex items-center gap-1.5">
+              <i data-lucide="activity" class="w-4 h-4 text-amber-400"></i>
+              <span id="timelineTitle">音訊波形與剪輯區間圖</span>
+            </h2>
+          </div>
+          <div id="timelineLegend" class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400/80"></span>保留片段</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500/40 border border-rose-400/50"></span>已剪除靜音</span>
+          </div>
+        </div>
+
+        <div id="timelineWrap" class="relative w-full h-[118px] rounded-lg bg-studio-bg border border-studio-border overflow-hidden cursor-pointer select-none">
+          <canvas id="analysisCanvas" class="w-full h-full block"></canvas>
+          <div id="timelineHoverTip" class="hidden absolute top-1.5 px-2 py-0.5 rounded bg-slate-950/90 border border-slate-700 text-[10px] font-mono text-slate-200 pointer-events-none"></div>
+        </div>
+      </div>
+
+      <!-- Editable Segment List -->
+      <div class="bg-studio-panel border border-studio-border rounded-xl p-3.5 flex-1 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-1.5">
+              <i data-lucide="scissors" class="w-4 h-4 text-amber-400"></i>
+              自動剪輯片段清單
+            </h2>
+            <span id="segmentCountSummary" class="px-2 py-0.5 rounded bg-studio-card border border-studio-border text-[11px] font-mono text-slate-300">0 / 0 保留</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnKeepAll" type="button"
+              class="px-2.5 py-1 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-[11px] font-medium text-slate-200 transition cursor-pointer disabled:opacity-40">
+              全部保留
+            </button>
+            <button id="btnInvertKeep" type="button"
+              class="px-2.5 py-1 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-[11px] font-medium text-slate-200 transition cursor-pointer disabled:opacity-40">
+              反選
+            </button>
+            <button id="btnSortChrono" type="button"
+              class="px-2.5 py-1 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-[11px] font-medium text-slate-200 transition cursor-pointer disabled:opacity-40">
+              按時間排序
+            </button>
+          </div>
+        </div>
+
+        <div id="segmentListContainer" class="space-y-1.5 max-h-[300px] overflow-y-auto pr-0.5">
+          <div class="rounded-lg bg-studio-card/40 border border-studio-border p-5 text-center text-xs text-slate-400">
+            載入影片並執行「智慧分析」後，系統會在此列出所有自動切分片段，可逐段開關保留、微調入出點或調整順序。
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Progress / Export Result Modal -->
+  <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-studio-panel border border-studio-border rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div id="modalSpinner" class="w-5 h-5 rounded-full border-2 border-amber-400 border-t-transparent animate-spin shrink-0"></div>
+          <h3 id="modalTitle" class="text-base font-bold text-slate-100">處理中...</h3>
+        </div>
+        <button id="btnCloseModal" type="button" class="hidden p-1 rounded-lg text-slate-400 hover:text-white hover:bg-studio-hover cursor-pointer" aria-label="關閉視窗">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p id="modalDesc" class="text-xs text-slate-400 leading-relaxed"></p>
+
+      <div class="space-y-1.5">
+        <div class="w-full h-2 rounded-full bg-studio-bg overflow-hidden border border-studio-border">
+          <div id="modalProgressBar" class="h-full bg-amber-500 transition-all duration-150" style="width: 0%"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] font-mono">
+          <span id="modalSubText" class="text-slate-400">初始化中...</span>
+          <span id="modalProgressText" class="text-amber-300 font-bold">0%</span>
+        </div>
+      </div>
+
+      <!-- Exported Result Preview -->
+      <div id="exportResultBox" class="hidden space-y-3 pt-2 border-t border-studio-border">
+        <video id="exportedPreviewVideo" controls playsinline class="w-full max-h-[240px] rounded-xl bg-black border border-studio-border"></video>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="exportFileMeta" class="text-xs font-mono text-slate-300"></span>
+          <a id="btnDownloadResult" href="#" download="AutoCut_Studio.webm"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>下載精剪影片</span>
+          </a>
+        </div>
+      </div>
+
+      <div id="modalActionRow" class="flex justify-end">
+        <button id="btnCancelModal" type="button"
+          class="px-3.5 py-1.5 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer">
+          取消作業
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. State Management
+      // ==========================================
+      let nextSourceUid = 1;
+      let nextSegmentUid = 1;
+
+      const MODE_META = {
+        silence: {
+          title: '去靜音參數',
+          hint: '音軌波形分析',
+          timelineTitle: '音訊波形與靜音偵測圖（虛線為門檻）',
+          btnLabel: '分析音軌並自動去靜音',
+          legend: [
+            { cls: 'bg-amber-400/80', text: '保留人聲片段' },
+            { cls: 'bg-rose-500/35 border border-rose-400/50', text: '自動剪除靜音' }
+          ]
+        },
+        highlights: {
+          title: '高光篩選參數',
+          hint: '音量＋畫面動態評分',
+          timelineTitle: '影音精彩度熱力曲線（橘色為音量 · 藍色為動態）',
+          btnLabel: '掃描影音並抓取精彩高光',
+          legend: [
+            { cls: 'bg-amber-400/80', text: '入選高光區段' },
+            { cls: 'bg-sky-400/80', text: '畫面動態強度' }
+          ]
+        },
+        scenes: {
+          title: '場景分割參數',
+          hint: '色彩直方圖＋畫面差分',
+          timelineTitle: '鏡頭切換變化度曲線（標記點為自動分鏡處）',
+          btnLabel: '掃描畫面並自動分割鏡頭',
+          legend: [
+            { cls: 'bg-sky-400/80', text: '保留鏡頭' },
+            { cls: 'bg-amber-400', text: '偵測切換點' }
+          ]
+        },
+        beatsync: {
+          title: '音樂卡點參數',
+          hint: 'BGM 鼓點與節拍偵測',
+          timelineTitle: '配樂波形與自動卡點節拍線',
+          btnLabel: '分析音樂節拍並自動卡點',
+          legend: [
+            { cls: 'bg-emerald-400/80', text: '偵測節拍點' },
+            { cls: 'bg-amber-400/80', text: '對應影片切換' }
+          ]
+        }
+      };
+
+      const state = {
+        mode: 'silence', // 'silence' | 'highlights' | 'scenes' | 'beatsync'
+        previewMode: 'cut', // 'cut' | 'orig'
+        sources: [], // [{ id, name, file, url, duration, width, height, decks:[vA,vB], gains:[gA,gB], audioDb, audioEnergy, audioStepSec, hasAudio, visualMotion, visualScene, visualStepSec, analyzedAudio, analyzedVisual }]
+        activeSourceId: null,
+        segments: [], // [{ id, sourceId, start, end, enabled, label, score, reason, beatStart, beatEnd }]
+        selectedSegmentId: null,
+
+        // Mode parameters
+        params: {
+          silenceDb: -32,
+          minSilence: 0.45,
+          silencePad: 0.12,
+          minSpeech: 0.25,
+
+          highlightRatio: 40,
+          highlightClipLen: 2.4,
+          audioWeight: 50,
+          highlightOrder: 'time',
+
+          sceneSens: 60,
+          minScene: 1.2,
+
+          beatEvery: 2,
+          beatSens: 65,
+          beatMaxDur: 12,
+          beatKeepOrigAudio: false,
+          bgmVolume: 0.85
+        },
+
+        // BGM state for Beat Sync
+        bgm: {
+          loaded: false,
+          name: '',
+          url: null,
+          duration: 0,
+          waveform: null,
+          waveStepSec: 0.02,
+          onsetFlux: null,
+          onsetStepSec: 0.01,
+          beats: [],
+          bpm: 0,
+          sourceNode: null,
+          gainNode: null
+        },
+
+        // Export settings
+        resolution: '1280x720',
+        transitionSec: 0,
+        fitMode: 'contain',
+        fps: 30,
+
+        // Runtime playback / jobs
+        isPlaying: false,
+        isAnalyzing: false,
+        isExporting: false,
+        isGeneratingDemo: false,
+        cancelFlag: false,
+        currentTime: 0,
+        lastFrameTs: 0,
+        rafId: null,
+        exportedUrl: null,
+        activeDeckMap: new Map() // sourceId -> 0 | 1
+      };
+
+      // ==========================================
+      // 2. DOM References
+      // ==========================================
+      const els = {
+        mediaPool: document.getElementById('mediaPool'),
+        bgmAudioEl: document.getElementById('bgmAudioEl'),
+        fileInputVideos: document.getElementById('fileInputVideos'),
+        fileInputBgm: document.getElementById('fileInputBgm'),
+
+        headerStatsBadge: document.getElementById('headerStatsBadge'),
+        btnLoadDemo: document.getElementById('btnLoadDemo'),
+        btnExportEdl: document.getElementById('btnExportEdl'),
+        btnResetAll: document.getElementById('btnResetAll'),
+        btnExport: document.getElementById('btnExport'),
+
+        modeHintPill: document.getElementById('modeHintPill'),
+        modeBtns: Array.from(document.querySelectorAll('.mode-btn')),
+        sourceCountTag: document.getElementById('sourceCountTag'),
+        btnAddClips: document.getElementById('btnAddClips'),
+        multiDropZone: document.getElementById('multiDropZone'),
+        sourceListContainer: document.getElementById('sourceListContainer'),
+
+        paramsTitle: document.getElementById('paramsTitle'),
+        analysisStatusBadge: document.getElementById('analysisStatusBadge'),
+        panelSilence: document.getElementById('panelSilence'),
+        panelHighlights: document.getElementById('panelHighlights'),
+        panelScenes: document.getElementById('panelScenes'),
+        panelBeatSync: document.getElementById('panelBeatSync'),
+
+        sliderSilenceDb: document.getElementById('sliderSilenceDb'),
+        valSilenceDb: document.getElementById('valSilenceDb'),
+        sliderMinSilence: document.getElementById('sliderMinSilence'),
+        valMinSilence: document.getElementById('valMinSilence'),
+        sliderSilencePad: document.getElementById('sliderSilencePad'),
+        valSilencePad: document.getElementById('valSilencePad'),
+        sliderMinSpeech: document.getElementById('sliderMinSpeech'),
+        valMinSpeech: document.getElementById('valMinSpeech'),
+
+        sliderHighlightRatio: document.getElementById('sliderHighlightRatio'),
+        valHighlightRatio: document.getElementById('valHighlightRatio'),
+        sliderHighlightClipLen: document.getElementById('sliderHighlightClipLen'),
+        valHighlightClipLen: document.getElementById('valHighlightClipLen'),
+        sliderAudioWeight: document.getElementById('sliderAudioWeight'),
+        valAudioWeight: document.getElementById('valAudioWeight'),
+        selectHighlightOrder: document.getElementById('selectHighlightOrder'),
+
+        sliderSceneSens: document.getElementById('sliderSceneSens'),
+        valSceneSens: document.getElementById('valSceneSens'),
+        sliderMinScene: document.getElementById('sliderMinScene'),
+        valMinScene: document.getElementById('valMinScene'),
+
+        bgmBpmBadge: document.getElementById('bgmBpmBadge'),
+        bgmNameDisplay: document.getElementById('bgmNameDisplay'),
+        btnUploadBgm: document.getElementById('btnUploadBgm'),
+        btnGenBeatBgm: document.getElementById('btnGenBeatBgm'),
+        selectBeatEvery: document.getElementById('selectBeatEvery'),
+        sliderBeatSens: document.getElementById('sliderBeatSens'),
+        valBeatSens: document.getElementById('valBeatSens'),
+        sliderBeatMaxDur: document.getElementById('sliderBeatMaxDur'),
+        valBeatMaxDur: document.getElementById('valBeatMaxDur'),
+        chkBeatKeepOrigAudio: document.getElementById('chkBeatKeepOrigAudio'),
+
+        btnRunAnalyze: document.getElementById('btnRunAnalyze'),
+        btnRunAnalyzeLabel: document.getElementById('btnRunAnalyzeLabel'),
+
+        selectResolution: document.getElementById('selectResolution'),
+        selectTransition: document.getElementById('selectTransition'),
+        selectFitMode: document.getElementById('selectFitMode'),
+        selectFps: document.getElementById('selectFps'),
+
+        btnViewCut: document.getElementById('btnViewCut'),
+        btnViewOrig: document.getElementById('btnViewOrig'),
+        previewMetaText: document.getElementById('previewMetaText'),
+        metricOrigDur: document.getElementById('metricOrigDur'),
+        metricCutDur: document.getElementById('metricCutDur'),
+        metricSavedBadge: document.getElementById('metricSavedBadge'),
+
+        previewCanvas: document.getElementById('previewCanvas'),
+        canvasEmptyState: document.getElementById('canvasEmptyState'),
+        btnHeroUpload: document.getElementById('btnHeroUpload'),
+        btnHeroDemo: document.getElementById('btnHeroDemo'),
+        liveSegmentPill: document.getElementById('liveSegmentPill'),
+
+        btnPlayPause: document.getElementById('btnPlayPause'),
+        iconPlayPause: document.getElementById('iconPlayPause'),
+        btnPrevSeg: document.getElementById('btnPrevSeg'),
+        btnNextSeg: document.getElementById('btnNextSeg'),
+        timeCurrent: document.getElementById('timeCurrent'),
+        timeTotal: document.getElementById('timeTotal'),
+
+        timelineTitle: document.getElementById('timelineTitle'),
+        timelineLegend: document.getElementById('timelineLegend'),
+        timelineWrap: document.getElementById('timelineWrap'),
+        analysisCanvas: document.getElementById('analysisCanvas'),
+        timelineHoverTip: document.getElementById('timelineHoverTip'),
+
+        segmentCountSummary: document.getElementById('segmentCountSummary'),
+        btnKeepAll: document.getElementById('btnKeepAll'),
+        btnInvertKeep: document.getElementById('btnInvertKeep'),
+        btnSortChrono: document.getElementById('btnSortChrono'),
+        segmentListContainer: document.getElementById('segmentListContainer'),
+
+        modalOverlay: document.getElementById('modalOverlay'),
+        modalSpinner: document.getElementById('modalSpinner'),
+        modalTitle: document.getElementById('modalTitle'),
+        modalDesc: document.getElementById('modalDesc'),
+        modalProgressBar: document.getElementById('modalProgressBar'),
+        modalProgressText: document.getElementById('modalProgressText'),
+        modalSubText: document.getElementById('modalSubText'),
+        exportResultBox: document.getElementById('exportResultBox'),
+        exportedPreviewVideo: document.getElementById('exportedPreviewVideo'),
+        exportFileMeta: document.getElementById('exportFileMeta'),
+        btnDownloadResult: document.getElementById('btnDownloadResult'),
+        btnCloseModal: document.getElementById('btnCloseModal'),
+        modalActionRow: document.getElementById('modalActionRow'),
+        btnCancelModal: document.getElementById('btnCancelModal'),
+
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      const ctx = els.previewCanvas.getContext('2d', { alpha: false });
+      const actx2d = els.analysisCanvas.getContext('2d');
+
+      // ==========================================
+      // 3. Web Audio & Utilities
+      // ==========================================
+      let audioCtx = null;
+      let masterGain = null;
+      let exportAudioDest = null;
+
+      async function ensureAudioContext() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 1.0;
+          exportAudioDest = audioCtx.createMediaStreamDestination();
+          masterGain.connect(audioCtx.destination);
+          masterGain.connect(exportAudioDest);
+          state.sources.forEach(attachSourceDecksAudio);
+          attachBgmAudio();
+        }
+        if (audioCtx.state === 'suspended') {
+          try { await audioCtx.resume(); } catch (e) {}
+        }
+        return audioCtx;
+      }
+
+      function attachSourceDecksAudio(src) {
+        if (!audioCtx) return;
+        for (let d = 0; d < 2; d++) {
+          if (src.sourceNodes[d] || !src.decks[d]) continue;
+          try {
+            const node = audioCtx.createMediaElementSource(src.decks[d]);
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0;
+            node.connect(gain);
+            gain.connect(masterGain);
+            src.sourceNodes[d] = node;
+            src.gains[d] = gain;
+          } catch (e) {}
+        }
+      }
+
+      function attachBgmAudio() {
+        if (!audioCtx || state.bgm.sourceNode) return;
+        try {
+          state.bgm.sourceNode = audioCtx.createMediaElementSource(els.bgmAudioEl);
+          state.bgm.gainNode = audioCtx.createGain();
+          state.bgm.gainNode.gain.value = 0;
+          state.bgm.sourceNode.connect(state.bgm.gainNode);
+          state.bgm.gainNode.connect(masterGain);
+        } catch (e) {}
+      }
+
+      function pickSupportedMimeType() {
+        if (typeof MediaRecorder === 'undefined') return { mime: '', ext: 'webm', label: '不支援' };
+        const candidates = [
+          { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4', label: 'MP4 (H.264)' },
+          { mime: 'video/mp4', ext: 'mp4', label: 'MP4' },
+          { mime: 'video/webm;codecs=vp9,opus', ext: 'webm', label: 'WebM (VP9)' },
+          { mime: 'video/webm;codecs=vp8,opus', ext: 'webm', label: 'WebM (VP8)' },
+          { mime: 'video/webm', ext: 'webm', label: 'WebM' }
+        ];
+        for (const c of candidates) {
+          if (MediaRecorder.isTypeSupported(c.mime)) return c;
+        }
+        return { mime: '', ext: 'webm', label: 'WebM' };
+      }
+      const bestCodec = pickSupportedMimeType();
+
+      function formatTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) sec = 0;
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        const t = Math.floor((sec - Math.floor(sec)) * 10);
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${t}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function showToast(msg, type = 'info') {
+        const el = document.createElement('div');
+        const colors = {
+          success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+          error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+          info: 'bg-studio-panel/95 border-amber-500/45 text-slate-100'
+        };
+        el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium backdrop-blur transition-all duration-200 ${colors[type] || colors.info}`;
+        el.textContent = msg;
+        els.toastContainer.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function getSourceById(id) {
+        return state.sources.find(s => s.id === id) || null;
+      }
+
+      function getActiveSource() {
+        return getSourceById(state.activeSourceId) || state.sources[0] || null;
+      }
+
+      function createVideoDeck(url) {
+        const v = document.createElement('video');
+        v.crossOrigin = 'anonymous';
+        v.playsInline = true;
+        v.preload = 'auto';
+        v.src = url;
+        const onFrameReady = () => {
+          if (!state.isPlaying && !state.isExporting) {
+            renderPreviewAt(state.currentTime);
+          }
+        };
+        v.addEventListener('loadeddata', onFrameReady);
+        v.addEventListener('seeked', onFrameReady);
+        els.mediaPool.appendChild(v);
+        return v;
+      }
+
+      function seekVideoTo(video, time, timeoutMs = 450) {
+        return new Promise(resolve => {
+          if (!video || !Number.isFinite(time)) { resolve(); return; }
+          const clamped = Math.max(0, Math.min(time, (video.duration || time) - 0.01));
+          if (Math.abs(video.currentTime - clamped) < 0.015 && video.readyState >= 2) {
+            resolve();
+            return;
+          }
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            video.removeEventListener('seeked', finish);
+            video.removeEventListener('error', finish);
+            resolve();
+          };
+          const timer = setTimeout(finish, timeoutMs);
+          video.addEventListener('seeked', finish, { once: true });
+          video.addEventListener('error', finish, { once: true });
+          try { video.currentTime = clamped; } catch (e) { finish(); }
+        });
+      }
+
+      function getOutputSize() {
+        const src = getActiveSource();
+        if (state.resolution === 'source' && src) {
+          const w = Math.min(1920, src.width || 1280);
+          const h = Math.min(1920, src.height || 720);
+          return { w: Math.round(w / 2) * 2, h: Math.round(h / 2) * 2 };
+        }
+        const [w, h] = (state.resolution || '1280x720').split('x').map(Number);
+        return { w: w || 1280, h: h || 720 };
+      }
+
+      function syncCanvasSize() {
+        const { w, h } = getOutputSize();
+        if (els.previewCanvas.width !== w || els.previewCanvas.height !== h) {
+          els.previewCanvas.width = w;
+          els.previewCanvas.height = h;
+        }
+      }
+
+      // ==========================================
+      // 4. Media Loading & Disposal
+      // ==========================================
+      function disposeSource(src) {
+        src.decks.forEach(v => {
+          if (!v) return;
+          v.pause();
+          v.removeAttribute('src');
+          v.load();
+          v.remove();
+        });
+        src.sourceNodes.forEach(n => { try { n && n.disconnect(); } catch (e) {} });
+        src.gains.forEach(g => { try { g && g.disconnect(); } catch (e) {} });
+        if (src.url) URL.revokeObjectURL(src.url);
+      }
+
+      async function addVideoFiles(fileList, customNames) {
+        const files = Array.from(fileList || []).filter(Boolean);
+        if (files.length === 0) return;
+        pausePlayback();
+
+        const loaded = [];
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const url = URL.createObjectURL(file);
+          const vA = createVideoDeck(url);
+
+          const meta = await new Promise(resolve => {
+            const onErr = () => resolve(null);
+            const onMeta = async () => {
+              const dur = await videoDuration(vA);
+              if (!dur || !vA.videoWidth) { resolve(null); return; }
+              resolve({ dur, w: vA.videoWidth, h: vA.videoHeight });
+            };
+            vA.addEventListener('loadedmetadata', onMeta, { once: true });
+            vA.addEventListener('error', onErr, { once: true });
+            vA.load();
+          });
+
+          if (!meta) {
+            vA.remove();
+            URL.revokeObjectURL(url);
+            showToast(`無法讀取「${file.name}」，請確認為 MP4 / WebM / MOV 格式`, 'error');
+            continue;
+          }
+
+          const vB = createVideoDeck(url);
+          vB.load();
+
+          const src = {
+            id: nextSourceUid++,
+            name: (customNames && customNames[i]) || file.name || `影片 ${state.sources.length + 1}`,
+            file,
+            url,
+            duration: meta.dur,
+            width: meta.w,
+            height: meta.h,
+            decks: [vA, vB],
+            sourceNodes: [null, null],
+            gains: [null, null],
+            hasAudio: false,
+            audioDb: null,
+            audioEnergy: null,
+            audioStepSec: 0.02,
+            visualMotion: null,
+            visualScene: null,
+            visualStepSec: 0.25,
+            analyzedAudio: false,
+            analyzedVisual: false
+          };
+          if (audioCtx) attachSourceDecksAudio(src);
+          state.sources.push(src);
+          state.activeSourceId = src.id;
+          loaded.push(src);
+        }
+
+        if (loaded.length === 0) return;
+
+        syncCanvasSize();
+        // Reset previous segments if single-source mode switched to new clip
+        if (state.mode !== 'beatsync') {
+          state.segments = [];
+        }
+        state.currentTime = 0;
+        updateAllUI();
+        await seekVideoTo(loaded[loaded.length - 1].decks[0], 0);
+        renderPreviewAt(0);
+        showToast(`已載入 ${loaded.length} 部影片，點擊「開始本機智慧分析」即可自動剪片`, 'success');
+      }
+
+      function removeSource(id) {
+        const idx = state.sources.findIndex(s => s.id === id);
+        if (idx === -1) return;
+        pausePlayback();
+        const [removed] = state.sources.splice(idx, 1);
+        disposeSource(removed);
+        state.segments = state.segments.filter(seg => seg.sourceId !== id);
+        if (state.activeSourceId === id) {
+          state.activeSourceId = state.sources[0] ? state.sources[0].id : null;
+        }
+        state.currentTime = 0;
+        updateAllUI();
+        renderPreviewAt(0);
+      }
+
+      // ==========================================
+      // 5. Audio & Visual Analysis Engines (100% Browser-Local)
+      // ==========================================
+      async function analyzeSourceAudio(src) {
+        if (src.analyzedAudio) return src.hasAudio;
+        await ensureAudioContext();
+        try {
+          const arrBuf = await src.file.arrayBuffer();
+          const audioBuf = await audioCtx.decodeAudioData(arrBuf.slice(0));
+          const sr = audioBuf.sampleRate;
+          const stepSec = 0.02; // 50 Hz envelope
+          const hop = Math.max(1, Math.floor(sr * stepSec));
+          const chCount = audioBuf.numberOfChannels;
+          const channels = [];
+          for (let c = 0; c < chCount; c++) channels.push(audioBuf.getChannelData(c));
+          const totalSamples = audioBuf.length;
+          const bins = Math.ceil(totalSamples / hop);
+
+          const rmsArr = new Float32Array(bins);
+          const dbArr = new Float32Array(bins);
+          for (let i = 0; i < bins; i++) {
+            const start = i * hop;
+            const end = Math.min(totalSamples, start + hop);
+            let sumSq = 0;
+            const len = end - start;
+            for (let s = start; s < end; s++) {
+              let mono = 0;
+              for (let c = 0; c < chCount; c++) mono += channels[c][s];
+              mono /= chCount;
+              sumSq += mono * mono;
+            }
+            const rms = Math.sqrt(sumSq / Math.max(1, len));
+            rmsArr[i] = rms;
+            dbArr[i] = 20 * Math.log10(Math.max(rms, 1e-6));
+          }
+
+          // Robust 95th-percentile normalization for energy [0..1]
+          const sorted = Float32Array.from(rmsArr).sort();
+          const p95 = Math.max(sorted[Math.floor(sorted.length * 0.95)] || 0.05, 0.01);
+          const energyArr = new Float32Array(bins);
+          for (let i = 0; i < bins; i++) {
+            energyArr[i] = Math.min(1, rmsArr[i] / p95);
+          }
+
+          src.hasAudio = true;
+          src.audioDb = dbArr;
+          src.audioEnergy = energyArr;
+          src.audioStepSec = stepSec;
+          src.analyzedAudio = true;
+          return true;
+        } catch (e) {
+          src.hasAudio = false;
+          src.audioDb = null;
+          src.audioEnergy = null;
+          src.analyzedAudio = true;
+          return false;
+        }
+      }
+
+      async function analyzeSourceVisual(src, onProgress) {
+        if (src.analyzedVisual) return true;
+        const dur = src.duration;
+        const stepSec = dur <= 25 ? 0.2 : dur <= 90 ? 0.35 : Math.max(0.5, dur / 240);
+        const totalFrames = Math.max(2, Math.floor(dur / stepSec) + 1);
+
+        const scanVideo = document.createElement('video');
+        scanVideo.muted = true;
+        scanVideo.playsInline = true;
+        scanVideo.preload = 'auto';
+        scanVideo.src = src.url;
+
+        await new Promise(resolve => {
+          scanVideo.addEventListener('loadeddata', resolve, { once: true });
+          scanVideo.addEventListener('error', resolve, { once: true });
+          scanVideo.load();
+        });
+
+        const sw = 96, sh = 54;
+        const sc = document.createElement('canvas');
+        sc.width = sw;
+        sc.height = sh;
+        const sg = sc.getContext('2d', { willReadFrequently: true });
+
+        const motionArr = new Float32Array(totalFrames);
+        const sceneArr = new Float32Array(totalFrames);
+
+        let prevData = null;
+        let prevHist = null;
+        const histBins = 16;
+
+        for (let i = 0; i < totalFrames; i++) {
+          if (state.cancelFlag) {
+            scanVideo.removeAttribute('src');
+            scanVideo.load();
+            return false;
+          }
+          const t = Math.min(dur - 0.02, i * stepSec);
+          await seekVideoTo(scanVideo, t, 600);
+          sg.drawImage(scanVideo, 0, 0, sw, sh);
+          const img = sg.getImageData(0, 0, sw, sh).data;
+
+          // Compute 16-bin RGB histogram
+          const hist = new Float32Array(histBins * 3);
+          const pxCount = sw * sh;
+          for (let p = 0; p < img.length; p += 4) {
+            hist[img[p] >> 4]++;
+            hist[histBins + (img[p + 1] >> 4)]++;
+            hist[histBins * 2 + (img[p + 2] >> 4)]++;
+          }
+          for (let h = 0; h < hist.length; h++) hist[h] /= pxCount;
+
+          if (prevData && prevHist) {
+            let pixDiffSum = 0;
+            for (let p = 0; p < img.length; p += 4) {
+              pixDiffSum += (Math.abs(img[p] - prevData[p]) +
+                             Math.abs(img[p + 1] - prevData[p + 1]) +
+                             Math.abs(img[p + 2] - prevData[p + 2])) / 765;
+            }
+            const pixDiff = pixDiffSum / pxCount;
+
+            let histDiffSum = 0;
+            for (let h = 0; h < hist.length; h++) {
+              histDiffSum += Math.abs(hist[h] - prevHist[h]);
+            }
+            const histDiff = histDiffSum / 6; // normalized 0..1
+
+            motionArr[i] = Math.min(1, pixDiff * 4.5);
+            sceneArr[i] = Math.min(1, histDiff * 0.62 + pixDiff * 0.38);
+          }
+
+          prevData = new Uint8ClampedArray(img);
+          prevHist = hist;
+
+          if (onProgress) onProgress(Math.round(((i + 1) / totalFrames) * 100), `掃描畫面 ${formatTime(t)} / ${formatTime(dur)}`);
+          if (i % 6 === 0) await new Promise(r => setTimeout(r, 0));
+        }
+
+        scanVideo.removeAttribute('src');
+        scanVideo.load();
+
+        src.visualMotion = motionArr;
+        src.visualScene = sceneArr;
+        src.visualStepSec = stepSec;
+        src.analyzedVisual = true;
+        return true;
+      }
+
+      async function loadAndAnalyzeBgm(file, customName) {
+        await ensureAudioContext();
+        try {
+          const arrBuf = await file.arrayBuffer();
+          const audioBuf = await audioCtx.decodeAudioData(arrBuf.slice(0));
+          const sr = audioBuf.sampleRate;
+          const ch0 = audioBuf.getChannelData(0);
+          const ch1 = audioBuf.numberOfChannels > 1 ? audioBuf.getChannelData(1) : null;
+          const len = audioBuf.length;
+
+          // 20ms waveform for rendering
+          const waveStepSec = 0.02;
+          const waveHop = Math.max(1, Math.floor(sr * waveStepSec));
+          const waveBins = Math.ceil(len / waveHop);
+          const waveform = new Float32Array(waveBins);
+          for (let i = 0; i < waveBins; i++) {
+            const s0 = i * waveHop;
+            const s1 = Math.min(len, s0 + waveHop);
+            let peak = 0;
+            for (let s = s0; s < s1; s++) {
+              const v = Math.abs(ch1 ? 0.5 * (ch0[s] + ch1[s]) : ch0[s]);
+              if (v > peak) peak = v;
+            }
+            waveform[i] = peak;
+          }
+
+          // 10ms low-band + full-band onset flux for accurate beat detection
+          const onsetStepSec = 0.01;
+          const onsetHop = Math.max(1, Math.floor(sr * onsetStepSec));
+          const onsetBins = Math.ceil(len / onsetHop);
+          const energy = new Float32Array(onsetBins);
+          const alpha = (2 * Math.PI * 180) / (sr + 2 * Math.PI * 180);
+          let lp = 0;
+          for (let i = 0; i < onsetBins; i++) {
+            const s0 = i * onsetHop;
+            const s1 = Math.min(len, s0 + onsetHop);
+            let sumLow = 0, sumFull = 0;
+            for (let s = s0; s < s1; s++) {
+              const v = ch1 ? 0.5 * (ch0[s] + ch1[s]) : ch0[s];
+              lp += alpha * (v - lp);
+              sumLow += lp * lp;
+              sumFull += v * v;
+            }
+            const n = Math.max(1, s1 - s0);
+            energy[i] = Math.sqrt(sumLow / n) * 0.7 + Math.sqrt(sumFull / n) * 0.3;
+          }
+
+          const onsetFlux = new Float32Array(onsetBins);
+          for (let i = 1; i < onsetBins; i++) {
+            onsetFlux[i] = Math.max(0, energy[i] - energy[i - 1]);
+          }
+
+          if (state.bgm.url) URL.revokeObjectURL(state.bgm.url);
+          state.bgm.url = URL.createObjectURL(file);
+          state.bgm.name = customName || file.name || '背景配樂';
+          state.bgm.duration = audioBuf.duration;
+          state.bgm.waveform = waveform;
+          state.bgm.waveStepSec = waveStepSec;
+          state.bgm.onsetFlux = onsetFlux;
+          state.bgm.onsetStepSec = onsetStepSec;
+          state.bgm.loaded = true;
+
+          els.bgmAudioEl.src = state.bgm.url;
+          els.bgmAudioEl.load();
+          attachBgmAudio();
+
+          recomputeBeats();
+          if (state.mode === 'beatsync' && state.sources.length > 0) {
+            recomputeSegmentsForCurrentMode(true);
+          } else {
+            updateAllUI();
+          }
+          showToast(`已載入配樂「${state.bgm.name}」（偵測約 ${state.bgm.bpm || '--'} BPM，共 ${state.bgm.beats.length} 拍）`, 'success');
+        } catch (e) {
+          showToast('無法解碼此音訊檔，請改用 MP3 / WAV / M4A 格式', 'error');
+        }
+      }
+
+      function recomputeBeats() {
+        if (!state.bgm.loaded || !state.bgm.onsetFlux) return;
+        const flux = state.bgm.onsetFlux;
+        const step = state.bgm.onsetStepSec;
+        const sens = state.params.beatSens; // 20..95
+        const win = 24; // +-0.24s local mean
+        const mult = 2.6 - (sens / 100) * 1.35; // sens 65 -> ~1.72
+        let maxFlux = 0;
+        for (let i = 0; i < flux.length; i++) if (flux[i] > maxFlux) maxFlux = flux[i];
+        const floor = maxFlux * (0.22 - (sens / 100) * 0.14);
+
+        const beats = [];
+        const minGap = 0.24;
+        let lastBeat = -1;
+
+        for (let i = 2; i < flux.length - 2; i++) {
+          const val = flux[i];
+          if (val < floor) continue;
+          if (val < flux[i - 1] || val < flux[i + 1]) continue;
+          let sum = 0, cnt = 0;
+          const a = Math.max(0, i - win), b = Math.min(flux.length - 1, i + win);
+          for (let j = a; j <= b; j++) { sum += flux[j]; cnt++; }
+          const localMean = sum / Math.max(1, cnt);
+          const t = i * step;
+          if (val >= localMean * mult && (t - lastBeat) >= minGap) {
+            beats.push(t);
+            lastBeat = t;
+          }
+        }
+
+        // Estimate BPM from median inter-beat interval
+        let bpm = 0;
+        if (beats.length >= 3) {
+          const diffs = [];
+          for (let i = 1; i < beats.length; i++) {
+            const d = beats[i] - beats[i - 1];
+            if (d >= 0.25 && d <= 1.5) diffs.push(d);
+          }
+          if (diffs.length > 0) {
+            diffs.sort((a, b) => a - b);
+            const med = diffs[Math.floor(diffs.length / 2)];
+            bpm = Math.round(60 / med);
+            while (bpm < 75) bpm *= 2;
+            while (bpm > 175) bpm = Math.round(bpm / 2);
+          }
+        }
+        state.bgm.beats = beats;
+        state.bgm.bpm = bpm;
+      }
+
+      // ==========================================
+      // 6. Four Auto-Cut Segmentation Algorithms (Instant Recalc)
+      // ==========================================
+      function computeSilenceSegments(src) {
+        if (!src || !src.hasAudio || !src.audioDb) return [];
+        const db = src.audioDb;
+        const step = src.audioStepSec;
+        const dur = src.duration;
+        const thresh = state.params.silenceDb;
+        const minSilBins = Math.round(state.params.minSilence / step);
+        const minSpeechBins = Math.round(state.params.minSpeech / step);
+        const pad = state.params.silencePad;
+
+        const isSpeech = new Uint8Array(db.length);
+        for (let i = 0; i < db.length; i++) isSpeech[i] = db[i] >= thresh ? 1 : 0;
+
+        // Bridge short silent gaps
+        let i = 0;
+        while (i < isSpeech.length) {
+          if (isSpeech[i] === 0) {
+            let j = i;
+            while (j < isSpeech.length && isSpeech[j] === 0) j++;
+            if (i > 0 && j < isSpeech.length && (j - i) < minSilBins) {
+              for (let k = i; k < j; k++) isSpeech[k] = 1;
+            }
+            i = j;
+          } else {
+            i++;
+          }
+        }
+
+        // Extract speech intervals & apply padding
+        const raw = [];
+        i = 0;
+        while (i < isSpeech.length) {
+          if (isSpeech[i] === 1) {
+            let j = i;
+            let dbSum = 0;
+            while (j < isSpeech.length && isSpeech[j] === 1) { dbSum += db[j]; j++; }
+            if ((j - i) >= minSpeechBins) {
+              const s = Math.max(0, i * step - pad);
+              const e = Math.min(dur, j * step + pad);
+              raw.push({ start: s, end: e, avgDb: Math.round(dbSum / (j - i)) });
+            }
+            i = j;
+          } else {
+            i++;
+          }
+        }
+
+        // Merge overlapping padded segments
+        const merged = [];
+        for (const seg of raw) {
+          if (merged.length > 0 && seg.start <= merged[merged.length - 1].end + 0.04) {
+            const prev = merged[merged.length - 1];
+            prev.end = Math.max(prev.end, seg.end);
+            prev.avgDb = Math.round((prev.avgDb + seg.avgDb) / 2);
+          } else {
+            merged.push({ ...seg });
+          }
+        }
+
+        return merged.map((seg, idx) => ({
+          id: nextSegmentUid++,
+          sourceId: src.id,
+          start: Number(seg.start.toFixed(2)),
+          end: Number(seg.end.toFixed(2)),
+          enabled: true,
+          label: `語音片段 #${idx + 1}`,
+          score: null,
+          reason: `平均 ${seg.avgDb} dB`
+        }));
+      }
+
+      function computeHighlightSegments(src) {
+        if (!src || (!src.analyzedVisual && !src.hasAudio)) return [];
+        const dur = src.duration;
+        const gridStep = 0.1;
+        const gridLen = Math.max(1, Math.floor(dur / gridStep));
+        const wAudio = src.hasAudio ? (state.params.audioWeight / 100) : 0;
+        const wVis = src.analyzedVisual ? (1 - wAudio) : 0;
+        const normW = Math.max(0.001, wAudio + wVis);
+
+        const combined = new Float32Array(gridLen);
+        const audioGrid = new Float32Array(gridLen);
+        const visGrid = new Float32Array(gridLen);
+
+        for (let i = 0; i < gridLen; i++) {
+          const t = i * gridStep;
+          let aVal = 0, vVal = 0;
+          if (src.hasAudio && src.audioEnergy) {
+            const ai = Math.min(src.audioEnergy.length - 1, Math.floor(t / src.audioStepSec));
+            aVal = src.audioEnergy[ai] || 0;
+          }
+          if (src.analyzedVisual && src.visualMotion) {
+            const vi = Math.min(src.visualMotion.length - 1, Math.floor(t / src.visualStepSec));
+            vVal = src.visualMotion[vi] || 0;
+          }
+          audioGrid[i] = aVal;
+          visGrid[i] = vVal;
+          combined[i] = (wAudio * aVal + wVis * vVal) / normW;
+        }
+
+        const clipLen = Math.min(dur, state.params.highlightClipLen);
+        const winBins = Math.max(2, Math.round(clipLen / gridStep));
+        const targetDur = Math.max(clipLen, dur * (state.params.highlightRatio / 100));
+        const maxCount = Math.max(1, Math.round(targetDur / clipLen));
+
+        // Sliding window mean
+        const winScores = [];
+        for (let i = 0; i <= Math.max(0, gridLen - winBins); i++) {
+          let sum = 0, aSum = 0, vSum = 0;
+          for (let k = 0; k < winBins; k++) {
+            sum += combined[i + k];
+            aSum += audioGrid[i + k];
+            vSum += visGrid[i + k];
+          }
+          winScores.push({
+            idx: i,
+            score: sum / winBins,
+            aMean: aSum / winBins,
+            vMean: vSum / winBins
+          });
+        }
+        winScores.sort((a, b) => b.score - a.score);
+
+        // Non-maximum suppression
+        const picked = [];
+        const minDistBins = Math.round(winBins * 0.95);
+        for (const cand of winScores) {
+          if (picked.length >= maxCount) break;
+          if (picked.some(p => Math.abs(p.idx - cand.idx) < minDistBins)) continue;
+          picked.push(cand);
+        }
+
+        if (state.params.highlightOrder === 'time') {
+          picked.sort((a, b) => a.idx - b.idx);
+        }
+
+        const topScore = Math.max(0.05, ...picked.map(p => p.score));
+        return picked.map((p, idx) => {
+          const s = Number((p.idx * gridStep).toFixed(2));
+          const e = Number(Math.min(dur, s + clipLen).toFixed(2));
+          const pct = Math.min(99, Math.max(55, Math.round((p.score / topScore) * 98)));
+          const cue = p.aMean > p.vMean * 1.25 ? '音量高峰' : p.vMean > p.aMean * 1.25 ? '畫面強動態' : '影音雙高光';
+          return {
+            id: nextSegmentUid++,
+            sourceId: src.id,
+            start: s,
+            end: e,
+            enabled: true,
+            label: `精彩高光 #${idx + 1}`,
+            score: pct,
+            reason: `★ ${pct}分 · ${cue}`
+          };
+        });
+      }
+
+      function computeSceneSegments(src) {
+        if (!src || !src.analyzedVisual || !src.visualScene) return [];
+        const sc = src.visualScene;
+        const step = src.visualStepSec;
+        const dur = src.duration;
+        const sens = state.params.sceneSens; // 15..95
+        const minScene = state.params.minScene;
+
+        const nonZero = Array.from(sc).slice(1).sort((a, b) => a - b);
+        const median = nonZero[Math.floor(nonZero.length * 0.5)] || 0.05;
+        const p90 = nonZero[Math.floor(nonZero.length * 0.9)] || 0.2;
+        // Map sensitivity (15..95) to threshold between high and low
+        const sensNorm = (95 - sens) / 80; // 0 (most sensitive) .. 1 (least sensitive)
+        const threshold = Math.max(0.11, median + (0.09 + sensNorm * 0.28) + (p90 - median) * sensNorm * 0.6);
+
+        const cuts = [0];
+        for (let i = 1; i < sc.length - 1; i++) {
+          const v = sc[i];
+          if (v < threshold) continue;
+          if (v < sc[i - 1] || v < sc[i + 1]) continue;
+          const t = i * step;
+          if (t - cuts[cuts.length - 1] >= minScene && dur - t >= Math.min(0.6, minScene * 0.6)) {
+            cuts.push(Number(t.toFixed(2)));
+          }
+        }
+        cuts.push(Number(dur.toFixed(2)));
+
+        const segs = [];
+        for (let i = 0; i < cuts.length - 1; i++) {
+          const s = cuts[i], e = cuts[i + 1];
+          if (e - s < 0.2) continue;
+          const cutIdx = Math.min(sc.length - 1, Math.round(s / step));
+          const conf = i === 0 ? '開場鏡頭' : `轉場強度 ${Math.min(99, Math.round(sc[cutIdx] * 140))}%`;
+          segs.push({
+            id: nextSegmentUid++,
+            sourceId: src.id,
+            start: s,
+            end: e,
+            enabled: true,
+            label: `鏡頭 #${segs.length + 1}`,
+            score: null,
+            reason: conf
+          });
+        }
+        return segs;
+      }
+
+      function computeBeatSyncSegments() {
+        if (!state.bgm.loaded || state.sources.length === 0) return [];
+        const every = Number(state.params.beatEvery) || 2;
+        const maxDur = state.params.beatMaxDur;
+        const beats = state.bgm.beats;
+
+        // Build cut time grid from detected beats (fallback to 0.5s grid if BGM is steady)
+        const points = [0];
+        if (beats.length >= 2) {
+          for (let i = 0; i < beats.length; i += every) {
+            const t = beats[i];
+            if (t <= 0.15) continue;
+            if (t >= maxDur) break;
+            if (t - points[points.length - 1] >= 0.28) {
+              points.push(Number(t.toFixed(2)));
+            }
+          }
+        } else {
+          const step = 0.5 * every;
+          for (let t = step; t < Math.min(maxDur, state.bgm.duration); t += step) {
+            points.push(Number(t.toFixed(2)));
+          }
+        }
+        const finalEnd = Math.min(maxDur, state.bgm.duration);
+        if (finalEnd - points[points.length - 1] >= 0.3) {
+          points.push(Number(finalEnd.toFixed(2)));
+        }
+
+        const srcCursor = new Map();
+        const segs = [];
+        for (let i = 0; i < points.length - 1; i++) {
+          const dur = Number((points[i + 1] - points[i]).toFixed(2));
+          if (dur < 0.18) continue;
+          const src = state.sources[i % state.sources.length];
+          const used = srcCursor.get(src.id) || 0;
+          // Distribute shots nicely across the source video
+          let start;
+          if (state.sources.length === 1) {
+            const stride = Math.max(dur, (src.duration - dur) / Math.max(1, points.length - 1));
+            start = (i * stride) % Math.max(0.05, src.duration - dur);
+          } else {
+            start = (used * 1.35) % Math.max(0.05, src.duration - Math.min(dur, src.duration - 0.1));
+          }
+          srcCursor.set(src.id, used + 1);
+          const actualEnd = Math.min(src.duration, start + dur);
+          segs.push({
+            id: nextSegmentUid++,
+            sourceId: src.id,
+            start: Number(start.toFixed(2)),
+            end: Number(actualEnd.toFixed(2)),
+            enabled: true,
+            label: `卡點 #${segs.length + 1} · ${src.name.replace(/\.[^.]+$/, '')}`,
+            score: null,
+            reason: `對拍 ${formatTime(points[i])} → ${formatTime(points[i + 1])}`,
+            beatStart: points[i],
+            beatEnd: points[i + 1]
+          });
+        }
+        return segs;
+      }
+
+      function recomputeSegmentsForCurrentMode(resetTime = false) {
+        const src = getActiveSource();
+        if (state.mode === 'silence') {
+          if (!src || !src.analyzedAudio) return;
+          state.segments = computeSilenceSegments(src);
+        } else if (state.mode === 'highlights') {
+          if (!src || (!src.analyzedVisual && !src.analyzedAudio)) return;
+          state.segments = computeHighlightSegments(src);
+        } else if (state.mode === 'scenes') {
+          if (!src || !src.analyzedVisual) return;
+          state.segments = computeSceneSegments(src);
+        } else if (state.mode === 'beatsync') {
+          if (!state.bgm.loaded || state.sources.length === 0) return;
+          recomputeBeats();
+          state.segments = computeBeatSyncSegments();
+        }
+        if (resetTime) {
+          state.currentTime = 0;
+          state.selectedSegmentId = state.segments[0] ? state.segments[0].id : null;
+        }
+        updateAllUI();
+        renderPreviewAt(state.currentTime);
+      }
+
+      async function runAnalysisWorkflow() {
+        if (state.isAnalyzing || state.isExporting) return;
+        const src = getActiveSource();
+        if (!src) {
+          showToast('請先匯入影片或點擊「載入測試範例」', 'error');
+          return;
+        }
+        pausePlayback();
+        state.isAnalyzing = true;
+        state.cancelFlag = false;
+
+        try {
+          if (state.mode === 'silence') {
+            openModal('正在分析音軌波形...', '在本機使用 Web Audio API 解碼並計算每一幀音量 dBFS，完全不耗上傳流量。', true);
+            updateModalProgress(35, '解碼音訊軌道...');
+            const ok = await analyzeSourceAudio(src);
+            if (!ok) {
+              closeModal();
+              showToast('此影片沒有可解碼的音軌，建議改用「場景鏡頭分割」模式', 'error');
+              return;
+            }
+            updateModalProgress(90, '計算靜音區間與語音緩衝...');
+            recomputeSegmentsForCurrentMode(true);
+            closeModal();
+            showToast(`自動去靜音完成！偵測到 ${state.segments.length} 段語音，拖動滑桿可即時微調`, 'success');
+          } else if (state.mode === 'highlights') {
+            openModal('正在掃描影音高光...', '同時分析音量峰值與畫面動態變化，挑出最具張力的精華片段。', true);
+            updateModalProgress(15, '分析音軌能量...');
+            await analyzeSourceAudio(src);
+            const okVis = await analyzeSourceVisual(src, (pct, txt) => {
+              updateModalProgress(20 + Math.round(pct * 0.75), txt);
+            });
+            if (!okVis) {
+              closeModal();
+              showToast('已取消高光掃描', 'info');
+              return;
+            }
+            recomputeSegmentsForCurrentMode(true);
+            closeModal();
+            showToast(`高光偵測完成！精選出 ${state.segments.length} 段精華片段`, 'success');
+          } else if (state.mode === 'scenes') {
+            openModal('正在掃描畫面切換點...', '使用色彩直方圖與像素差分偵測鏡頭轉場。', true);
+            const okVis = await analyzeSourceVisual(src, (pct, txt) => {
+              updateModalProgress(Math.round(pct * 0.92), txt);
+            });
+            if (!okVis) {
+              closeModal();
+              showToast('已取消鏡頭掃描', 'info');
+              return;
+            }
+            recomputeSegmentsForCurrentMode(true);
+            closeModal();
+            showToast(`場景分割完成！共切出 ${state.segments.length} 個鏡頭`, 'success');
+          } else if (state.mode === 'beatsync') {
+            if (!state.bgm.loaded) {
+              showToast('尚未載入配樂，先為您生成 120 BPM 內建節奏！', 'info');
+              await generateSynthBeatBgm();
+            }
+            recomputeSegmentsForCurrentMode(true);
+            showToast(`音樂卡點完成！依 ${state.bgm.bpm || 120} BPM 產生 ${state.segments.length} 段對拍切換`, 'success');
+          }
+        } finally {
+          state.isAnalyzing = false;
+        }
+      }
+
+      // ==========================================
+      // 7. Timeline Layout & Dual-Deck Playback Engine
+      // ==========================================
+      function getCutTimelineLayout() {
+        const active = state.segments.filter(s => s.enabled && (s.end - s.start) > 0.05);
+        const trans = state.transitionSec;
+        const items = [];
+        let cursor = 0;
+
+        for (let i = 0; i < active.length; i++) {
+          const seg = active[i];
+          const dur = Math.max(0.05, seg.end - seg.start);
+          let overlap = 0;
+          if (i > 0 && trans > 0) {
+            const prevDur = items[i - 1].dur;
+            overlap = Math.min(trans, dur * 0.4, prevDur * 0.4);
+          }
+          const tStart = cursor - overlap;
+          const tEnd = tStart + dur;
+          items.push({ seg, index: i, tStart, tEnd, dur, overlapIn: overlap });
+          cursor = tEnd;
+        }
+        return { items, totalDur: Math.max(0, cursor) };
+      }
+
+      function getCurrentTotalDuration() {
+        if (state.previewMode === 'orig') {
+          const src = getActiveSource();
+          return src ? src.duration : 0;
+        }
+        return getCutTimelineLayout().totalDur;
+      }
+
+      function drawVideoFitted(video, alpha = 1) {
+        if (!video || video.readyState < 2 || !video.videoWidth) return;
+        const cw = els.previewCanvas.width;
+        const ch = els.previewCanvas.height;
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        const scale = state.fitMode === 'cover'
+          ? Math.max(cw / vw, ch / vh)
+          : Math.min(cw / vw, ch / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        const dx = (cw - dw) / 2;
+        const dy = (ch - dh) / 2;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(video, dx, dy, dw, dh);
+        ctx.restore();
+      }
+
+      function getDeckForSegment(seg, index) {
+        const src = getSourceById(seg.sourceId);
+        if (!src) return null;
+        const deckIdx = index % 2;
+        return { src, video: src.decks[deckIdx], gain: src.gains[deckIdx], deckIdx };
+      }
+
+      function pauseAllMedia() {
+        state.sources.forEach(src => {
+          src.decks.forEach((v, idx) => {
+            if (v && !v.paused) v.pause();
+            if (src.gains[idx] && audioCtx) {
+              src.gains[idx].gain.setTargetAtTime(0, audioCtx.currentTime, 0.01);
+            }
+          });
+        });
+        if (!els.bgmAudioEl.paused) els.bgmAudioEl.pause();
+        if (state.bgm.gainNode && audioCtx) {
+          state.bgm.gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01);
+        }
+      }
+
+      function renderPreviewAt(t) {
+        const cw = els.previewCanvas.width;
+        const ch = els.previewCanvas.height;
+        ctx.fillStyle = '#0B0D12';
+        ctx.fillRect(0, 0, cw, ch);
+
+        if (state.sources.length === 0) {
+          els.liveSegmentPill.classList.add('hidden');
+          drawAnalysisTimeline();
+          return;
+        }
+
+        if (state.previewMode === 'orig') {
+          const src = getActiveSource();
+          if (!src) return;
+          const v = src.decks[0];
+          if (!state.isPlaying && !state.isExporting) {
+            if (Math.abs(v.currentTime - t) > 0.04) {
+              v.currentTime = Math.min(src.duration - 0.01, Math.max(0, t));
+            }
+          }
+          drawVideoFitted(v, 1);
+          els.liveSegmentPill.textContent = `原片預覽 · ${src.name}`;
+          els.liveSegmentPill.classList.remove('hidden');
+          drawAnalysisTimeline();
+          return;
+        }
+
+        const layout = getCutTimelineLayout();
+        if (layout.items.length === 0) {
+          const src = getActiveSource();
+          if (src) drawVideoFitted(src.decks[0], 0.55);
+          els.liveSegmentPill.textContent = '尚未產生保留片段 · 請先點擊「開始本機智慧分析」';
+          els.liveSegmentPill.classList.remove('hidden');
+          drawAnalysisTimeline();
+          return;
+        }
+
+        const activeItems = layout.items.filter(it => t >= it.tStart - 0.001 && t <= it.tEnd + 0.001);
+        if (activeItems.length === 0) {
+          const last = layout.items[layout.items.length - 1];
+          const d = getDeckForSegment(last.seg, last.index);
+          if (d) drawVideoFitted(d.video, 1);
+          drawAnalysisTimeline();
+          return;
+        }
+
+        if (activeItems.length === 1) {
+          const it = activeItems[0];
+          const d = getDeckForSegment(it.seg, it.index);
+          if (d) {
+            const srcTime = it.seg.start + Math.max(0, Math.min(it.dur, t - it.tStart));
+            if (!state.isPlaying && !state.isExporting && Math.abs(d.video.currentTime - srcTime) > 0.04) {
+              d.video.currentTime = srcTime;
+            }
+            drawVideoFitted(d.video, 1);
+          }
+          els.liveSegmentPill.textContent = `${it.seg.label} (${formatTime(it.seg.start)}–${formatTime(it.seg.end)})`;
+          els.liveSegmentPill.classList.remove('hidden');
+        } else {
+          // Crossfade between two overlapping segments
+          const prev = activeItems[0];
+          const next = activeItems[1];
+          const prog = Math.max(0, Math.min(1, (t - next.tStart) / Math.max(0.01, next.overlapIn)));
+          const dPrev = getDeckForSegment(prev.seg, prev.index);
+          const dNext = getDeckForSegment(next.seg, next.index);
+          if (dPrev) drawVideoFitted(dPrev.video, 1);
+          if (dNext) drawVideoFitted(dNext.video, prog);
+          els.liveSegmentPill.textContent = `${next.seg.label} (轉場中)`;
+          els.liveSegmentPill.classList.remove('hidden');
+        }
+
+        drawAnalysisTimeline();
+      }
+
+      function syncMediaForTime(t, layout) {
+        const now = audioCtx ? audioCtx.currentTime : 0;
+
+        if (state.previewMode === 'orig') {
+          const src = getActiveSource();
+          if (!src) return;
+          const v = src.decks[0];
+          if (Math.abs(v.currentTime - t) > 0.25) v.currentTime = Math.min(src.duration - 0.02, t);
+          if (v.paused) v.play().catch(() => {});
+          if (src.gains[0] && audioCtx) src.gains[0].gain.setTargetAtTime(1.0, now, 0.015);
+          return;
+        }
+
+        const usedDecks = new Set();
+        const activeItems = layout.items.filter(it => t >= it.tStart && t < it.tEnd);
+
+        // Preload upcoming segment on the alternate deck!
+        const nextUpcoming = layout.items.find(it => it.tStart > t && (it.tStart - t) < 1.2);
+        if (nextUpcoming) {
+          const nd = getDeckForSegment(nextUpcoming.seg, nextUpcoming.index);
+          if (nd && !activeItems.some(a => a.seg.sourceId === nextUpcoming.seg.sourceId && (a.index % 2) === nd.deckIdx)) {
+            if (!nd.video.paused) nd.video.pause();
+            if (Math.abs(nd.video.currentTime - nextUpcoming.seg.start) > 0.08 && !nd.video.seeking) {
+              nd.video.currentTime = nextUpcoming.seg.start;
+            }
+            if (nd.gain && audioCtx) nd.gain.gain.setTargetAtTime(0, now, 0.01);
+          }
+        }
+
+        const origAudioLevel = state.mode === 'beatsync'
+          ? (state.params.beatKeepOrigAudio ? 0.3 : 0)
+          : 1.0;
+
+        activeItems.forEach(it => {
+          const d = getDeckForSegment(it.seg, it.index);
+          if (!d) return;
+          usedDecks.add(`${d.src.id}:${d.deckIdx}`);
+          const targetSrcTime = it.seg.start + Math.max(0, t - it.tStart);
+          if (Math.abs(d.video.currentTime - targetSrcTime) > 0.22 && !d.video.seeking) {
+            d.video.currentTime = Math.min(d.src.duration - 0.02, targetSrcTime);
+          }
+          if (d.video.paused) d.video.play().catch(() => {});
+
+          // Smooth anti-click fade envelope at boundaries
+          let env = 1.0;
+          const timeIn = t - it.tStart;
+          const timeLeft = it.tEnd - t;
+          const fade = Math.max(0.015, it.overlapIn);
+          if (timeIn < fade) env = Math.min(env, timeIn / fade);
+          if (timeLeft < 0.02) env = Math.min(env, timeLeft / 0.02);
+
+          if (d.gain && audioCtx) {
+            d.gain.gain.setTargetAtTime(origAudioLevel * Math.max(0, Math.min(1, env)), now, 0.01);
+          }
+        });
+
+        // Mute & pause unused decks
+        state.sources.forEach(src => {
+          for (let dIdx = 0; dIdx < 2; dIdx++) {
+            if (!usedDecks.has(`${src.id}:${dIdx}`)) {
+              const v = src.decks[dIdx];
+              if (v && !v.paused) v.pause();
+              if (src.gains[dIdx] && audioCtx) src.gains[dIdx].gain.setTargetAtTime(0, now, 0.01);
+            }
+          }
+        });
+
+        // Sync BGM in BeatSync mode
+        if (state.mode === 'beatsync' && state.bgm.loaded) {
+          if (Math.abs(els.bgmAudioEl.currentTime - t) > 0.22) {
+            els.bgmAudioEl.currentTime = Math.min(state.bgm.duration - 0.02, t);
+          }
+          if (els.bgmAudioEl.paused) els.bgmAudioEl.play().catch(() => {});
+          if (state.bgm.gainNode && audioCtx) {
+            state.bgm.gainNode.gain.setTargetAtTime(state.params.bgmVolume, now, 0.015);
+          }
+        } else {
+          if (!els.bgmAudioEl.paused) els.bgmAudioEl.pause();
+          if (state.bgm.gainNode && audioCtx) state.bgm.gainNode.gain.setTargetAtTime(0, now, 0.01);
+        }
+      }
+
+      async function startPlayback() {
+        const total = getCurrentTotalDuration();
+        if (total <= 0) {
+          showToast('尚無可播放的內容，請先載入影片並執行分析', 'info');
+          return;
+        }
+        await ensureAudioContext();
+        if (state.currentTime >= total - 0.05) state.currentTime = 0;
+
+        // Pre-seek initial deck before starting
+        const layout = getCutTimelineLayout();
+        if (state.previewMode === 'cut' && layout.items.length > 0) {
+          const cur = layout.items.find(it => state.currentTime >= it.tStart && state.currentTime <= it.tEnd) || layout.items[0];
+          const d = getDeckForSegment(cur.seg, cur.index);
+          if (d) await seekVideoTo(d.video, cur.seg.start + Math.max(0, state.currentTime - cur.tStart), 250);
+        }
+
+        state.isPlaying = true;
+        state.lastFrameTs = performance.now();
+        updatePlayButtonUI();
+
+        function tick(now) {
+          if (!state.isPlaying) return;
+          const dt = Math.min(0.1, (now - state.lastFrameTs) / 1000);
+          state.lastFrameTs = now;
+          state.currentTime += dt;
+
+          const curLayout = getCutTimelineLayout();
+          const curTotal = state.previewMode === 'orig' ? (getActiveSource()?.duration || 0) : curLayout.totalDur;
+
+          if (state.currentTime >= curTotal) {
+            state.currentTime = curTotal;
+            pausePlayback();
+            renderPreviewAt(state.currentTime);
+            updateTimeUI();
+            return;
+          }
+
+          syncMediaForTime(state.currentTime, curLayout);
+          renderPreviewAt(state.currentTime);
+          updateTimeUI();
+          state.rafId = requestAnimationFrame(tick);
+        }
+        state.rafId = requestAnimationFrame(tick);
+      }
+
+      function pausePlayback() {
+        state.isPlaying = false;
+        if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        pauseAllMedia();
+        updatePlayButtonUI();
+      }
+
+      // ==========================================
+      // 8. Export Engine (Video & EDL/JSON Cut List)
+      // ==========================================
+      async function startExport() {
+        if (state.isExporting || state.isAnalyzing) return;
+        const layout = getCutTimelineLayout();
+        if (layout.totalDur <= 0) {
+          showToast('沒有已啟用的保留片段可匯出，請先執行智慧分析', 'error');
+          return;
+        }
+        if (typeof MediaRecorder === 'undefined') {
+          showToast('您的瀏覽器不支援 MediaRecorder 影片匯出', 'error');
+          return;
+        }
+
+        pausePlayback();
+        state.previewMode = 'cut';
+        updatePreviewToggleUI();
+        syncCanvasSize();
+        await ensureAudioContext();
+
+        state.isExporting = true;
+        state.cancelFlag = false;
+        state.currentTime = 0;
+
+        // Pre-seek first two segments on ping-pong decks
+        for (let i = 0; i < Math.min(2, layout.items.length); i++) {
+          const it = layout.items[i];
+          const d = getDeckForSegment(it.seg, it.index);
+          if (d) await seekVideoTo(d.video, it.seg.start, 450);
+        }
+        if (state.mode === 'beatsync' && state.bgm.loaded) {
+          els.bgmAudioEl.currentTime = 0;
+        }
+
+        openModal(
+          `正在匯出精剪影片（${layout.items.length} 段）...`,
+          `輸出規格：${els.previewCanvas.width}×${els.previewCanvas.height} @ ${state.fps} FPS（${bestCodec.label}），請保持此分頁在前景以確保流暢錄製。`,
+          true
+        );
+
+        const canvasStream = els.previewCanvas.captureStream(state.fps);
+        const combinedStream = new MediaStream();
+        canvasStream.getVideoTracks().forEach(t => combinedStream.addTrack(t));
+        if (exportAudioDest) {
+          exportAudioDest.stream.getAudioTracks().forEach(t => combinedStream.addTrack(t));
+        }
+
+        const bitrate = els.previewCanvas.width >= 1920 ? 8000000 : 4800000;
+        const recOpts = { videoBitsPerSecond: bitrate };
+        if (bestCodec.mime) recOpts.mimeType = bestCodec.mime;
+
+        let recorder;
+        try {
+          try { recorder = new MediaRecorder(combinedStream, recOpts); }
+          catch (e) { recorder = new MediaRecorder(combinedStream); }
+        } catch (e) {
+          canvasStream.getTracks().forEach(t => t.stop());
+          state.isExporting = false;
+          closeModal();
+          showToast('無法啟動瀏覽器編碼器，請改用 Chrome 或 Edge', 'error');
+          return;
+        }
+
+        const chunks = [];
+        recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        recorder.onerror = () => {
+          canvasStream.getTracks().forEach(t => t.stop());
+          state.isExporting = false;
+          pauseAllMedia();
+          closeModal();
+          showToast('錄製過程發生錯誤，已中止匯出', 'error');
+        };
+        recorder.onstop = () => {
+          canvasStream.getTracks().forEach(t => t.stop());
+          state.isExporting = false;
+          pauseAllMedia();
+
+          if (state.cancelFlag) {
+            closeModal();
+            showToast('已取消影片匯出', 'info');
+            return;
+          }
+
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+          if (state.exportedUrl) URL.revokeObjectURL(state.exportedUrl);
+          state.exportedUrl = URL.createObjectURL(blob);
+
+          const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+          const ext = (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+
+          els.modalSpinner.classList.add('hidden');
+          els.modalTitle.textContent = '自動精剪匯出完成！';
+          els.modalDesc.textContent = '已完成所有保留片段的無縫拼接與音軌合成，可直接預覽或下載。';
+          updateModalProgress(100, `檔案大小：${sizeMB} MB`);
+          els.modalActionRow.classList.add('hidden');
+          els.btnCloseModal.classList.remove('hidden');
+
+          els.exportedPreviewVideo.src = state.exportedUrl;
+          els.exportFileMeta.textContent = `${ext.toUpperCase()} · ${sizeMB} MB · ${formatTime(layout.totalDur)}`;
+          els.btnDownloadResult.href = state.exportedUrl;
+          els.btnDownloadResult.download = `AutoCut_${state.mode}_${Date.now()}.${ext}`;
+          els.exportResultBox.classList.remove('hidden');
+          showToast(`精剪影片匯出成功（${sizeMB} MB）`, 'success');
+        };
+
+        recorder.start(200);
+        let exportTime = 0;
+        let lastTs = performance.now();
+        syncMediaForTime(0, layout);
+
+        function exportLoop(now) {
+          if (state.cancelFlag) {
+            pauseAllMedia();
+            if (recorder.state !== 'inactive') recorder.stop();
+            return;
+          }
+          const dt = Math.min(0.08, (now - lastTs) / 1000);
+          lastTs = now;
+          exportTime += dt;
+
+          const pct = Math.min(99, Math.round((exportTime / layout.totalDur) * 100));
+          updateModalProgress(pct, `${formatTime(Math.min(exportTime, layout.totalDur))} / ${formatTime(layout.totalDur)}`);
+
+          state.currentTime = Math.min(exportTime, layout.totalDur);
+          updateTimeUI();
+
+          if (exportTime >= layout.totalDur) {
+            pauseAllMedia();
+            renderPreviewAt(layout.totalDur);
+            setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 120);
+            return;
+          }
+
+          syncMediaForTime(exportTime, layout);
+          renderPreviewAt(exportTime);
+          requestAnimationFrame(exportLoop);
+        }
+        requestAnimationFrame(exportLoop);
+      }
+
+      function exportCutListJson() {
+        const enabled = state.segments.filter(s => s.enabled);
+        if (enabled.length === 0) {
+          showToast('尚未產生任何保留片段', 'info');
+          return;
+        }
+        const payload = {
+          tool: 'AutoCut Studio',
+          mode: state.mode,
+          exportedAt: new Date().toISOString(),
+          segments: enabled.map((seg, idx) => {
+            const src = getSourceById(seg.sourceId);
+            return {
+              order: idx + 1,
+              label: seg.label,
+              sourceFile: src ? src.name : '',
+              inSec: seg.start,
+              outSec: seg.end,
+              durationSec: Number((seg.end - seg.start).toFixed(2)),
+              reason: seg.reason
+            };
+          })
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `AutoCut_${state.mode}_cutlist.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`已匯出 ${enabled.length} 段剪輯時間表 (JSON)`, 'success');
+      }
+
+      // ==========================================
+      // 9. Procedural Demo Video + 120 BPM Synth BGM Generator
+      // ==========================================
+      async function generateSynthBeatBgm() {
+        const sr = 44100;
+        const bpm = 120;
+        const beatSec = 60 / bpm; // 0.5s
+        const totalSec = 14;
+        const samples = sr * totalSec;
+        const buf = new ArrayBuffer(44 + samples * 2);
+        const view = new DataView(buf);
+        function writeStr(off, s) { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); }
+        writeStr(0, 'RIFF'); view.setUint32(4, 36 + samples * 2, true); writeStr(8, 'WAVE');
+        writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true); view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        writeStr(36, 'data'); view.setUint32(40, samples * 2, true);
+
+        const chord = [261.63, 329.63, 392.0, 493.88];
+        for (let i = 0; i < samples; i++) {
+          const t = i / sr;
+          const beatIdx = Math.floor(t / beatSec);
+          const bt = t - beatIdx * beatSec;
+          // Punchy kick on every beat
+          const kickFreq = 135 * Math.exp(-bt * 26) + 46;
+          const kick = Math.sin(2 * Math.PI * kickFreq * bt) * Math.exp(-bt * 16) * 0.65;
+          // Crisp snare/clap on odd beats
+          const snare = (beatIdx % 2 === 1) ? ((Math.random() * 2 - 1) * Math.exp(-bt * 28) * 0.25) : 0;
+          // Warm arpeggio pad
+          const note = chord[beatIdx % chord.length];
+          const synth = Math.sin(2 * Math.PI * note * t) * Math.exp(-bt * 4.5) * 0.22;
+          const val = Math.max(-0.95, Math.min(0.95, kick + snare + synth));
+          view.setInt16(44 + i * 2, val * 32767, true);
+        }
+        const wavFile = new File([buf], 'AutoCut_Demo_120BPM.wav', { type: 'audio/wav' });
+        await loadAndAnalyzeBgm(wavFile, '內建節奏_120BPM.wav');
+      }
+
+      async function generateSmartDemoVideo() {
+        if (state.isGeneratingDemo || state.isExporting || state.isAnalyzing) return;
+        state.isGeneratingDemo = true;
+        pausePlayback();
+        await ensureAudioContext();
+
+        // 8.4s single demo with:
+        // 0.0-1.6s: Scene 1 (Warm Amber Studio Talk) + Voice Tone
+        // 1.6-2.8s: SILENT PAUSE (1.2s)
+        // 2.8-4.8s: Scene 2 (Ocean Blue Action Climax - fast motion + loud chord!)
+        // 4.8-6.0s: SILENT PAUSE (1.2s)
+        // 6.0-8.4s: Scene 3 (Emerald Night Finale) + Voice Tone
+        const durationMs = 8400;
+        const fps = 30;
+        openModal('正在合成智慧測試範例影片...', '生成 8.4 秒影片（含 3 個明顯場景切換、2 段靜音空白與 1 段高能量高光），一次體驗 4 種自動剪片模式！', false);
+
+        try {
+          const c = document.createElement('canvas');
+          c.width = 960;
+          c.height = 540;
+          const g = c.getContext('2d');
+          const stream = c.captureStream(fps);
+
+          const dest = audioCtx.createMediaStreamDestination();
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc1.type = 'triangle';
+          osc2.type = 'sine';
+          osc1.frequency.value = 260;
+          osc2.frequency.value = 390;
+          gain.gain.value = 0.0001;
+          osc1.connect(gain);
+          osc2.connect(gain);
+          gain.connect(dest);
+          osc1.start();
+          osc2.start();
+          dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+
+          // Schedule distinct speech + silence + loud climax envelope
+          const t0 = audioCtx.currentTime;
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(0.24, t0 + 0.1);
+          gain.gain.setValueAtTime(0.24, t0 + 1.5);
+          gain.gain.linearRampToValueAtTime(0.0001, t0 + 1.6); // Silence 1.6 - 2.8
+          gain.gain.setValueAtTime(0.0001, t0 + 2.75);
+          gain.gain.linearRampToValueAtTime(0.55, t0 + 2.88); // High-energy climax 2.8 - 4.8
+          osc1.frequency.setValueAtTime(440, t0 + 2.8);
+          osc2.frequency.setValueAtTime(660, t0 + 2.8);
+          gain.gain.setValueAtTime(0.55, t0 + 4.7);
+          gain.gain.linearRampToValueAtTime(0.0001, t0 + 4.8); // Silence 4.8 - 6.0
+          gain.gain.setValueAtTime(0.0001, t0 + 5.95);
+          gain.gain.linearRampToValueAtTime(0.22, t0 + 6.08);
+          osc1.frequency.setValueAtTime(310, t0 + 6.0);
+          osc2.frequency.setValueAtTime(465, t0 + 6.0);
+          gain.gain.setValueAtTime(0.22, t0 + 8.2);
+          gain.gain.linearRampToValueAtTime(0.0001, t0 + 8.38);
+
+          const opts = bestCodec.mime ? { mimeType: bestCodec.mime } : {};
+          let recorder;
+          try { recorder = new MediaRecorder(stream, opts); }
+          catch (e) { recorder = new MediaRecorder(stream); }
+
+          const chunks = [];
+          recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+          const blob = await new Promise((resolve, reject) => {
+            recorder.onstop = () => {
+              try { osc1.stop(); osc2.stop(); } catch (e) {}
+              stream.getTracks().forEach(t => t.stop());
+              resolve(new Blob(chunks, { type: recorder.mimeType || 'video/webm' }));
+            };
+            recorder.onerror = reject;
+            recorder.start(100);
+            const startTs = performance.now();
+
+            function draw() {
+              const elapsed = performance.now() - startTs;
+              const sec = elapsed / 1000;
+              updateModalProgress(Math.min(95, Math.round((elapsed / durationMs) * 100)), `錄製範例畫面 ${sec.toFixed(1)}s / 8.4s`);
+
+              const isSilence = (sec >= 1.6 && sec < 2.8) || (sec >= 4.8 && sec < 6.0);
+
+              if (sec < 2.8) {
+                // Scene 1: Warm Sunset Studio
+                const gr = g.createLinearGradient(0, 0, c.width, c.height);
+                gr.addColorStop(0, '#451A03'); gr.addColorStop(0.55, '#B45309'); gr.addColorStop(1, '#F59E0B');
+                g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+                g.fillStyle = 'rgba(255,255,255,0.16)';
+                g.beginPath(); g.arc(240 + sec * 30, 290, 95, 0, Math.PI * 2); g.fill();
+              } else if (sec < 6.0) {
+                // Scene 2: Electric Cyan / High Motion Climax
+                const gr = g.createLinearGradient(0, 0, c.width, c.height);
+                gr.addColorStop(0, '#082F49'); gr.addColorStop(0.5, '#0284C7'); gr.addColorStop(1, '#38BDF8');
+                g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+                const burst = sec < 4.8 ? 1 : 0.1;
+                for (let k = 0; k < 14; k++) {
+                  const rx = ((k * 137 + sec * 480 * burst) % (c.width + 140)) - 70;
+                  const ry = 90 + Math.sin(sec * 10 * burst + k) * 140 + 140;
+                  g.fillStyle = k % 2 === 0 ? 'rgba(251,191,36,0.85)' : 'rgba(255,255,255,0.75)';
+                  g.fillRect(rx, ry, 54, 54);
+                }
+              } else {
+                // Scene 3: Emerald Forest Night
+                const gr = g.createLinearGradient(0, 0, c.width, c.height);
+                gr.addColorStop(0, '#022C22'); gr.addColorStop(0.55, '#047857'); gr.addColorStop(1, '#10B981');
+                g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+                for (let k = 0; k < 12; k++) {
+                  g.strokeStyle = 'rgba(167,243,208,0.45)';
+                  g.lineWidth = 4;
+                  g.beginPath();
+                  g.arc(c.width * 0.5, c.height * 0.5, 45 + ((k * 35 + sec * 45) % 280), 0, Math.PI * 2);
+                  g.stroke();
+                }
+              }
+
+              // Status HUD Banner
+              g.fillStyle = 'rgba(11, 13, 18, 0.72)';
+              g.fillRect(36, 36, 520, 102);
+              g.fillStyle = isSilence ? '#FDA4AF' : '#FDE68A';
+              g.font = 'bold 28px Inter, Noto Sans TC, sans-serif';
+              const title = sec < 1.6 ? '場景 1 · 開場口播（有聲）'
+                : sec < 2.8 ? '靜音停頓區段（自動剪除目標）'
+                : sec < 4.8 ? '場景 2 · 精彩高光爆發！（大聲＋強動態）'
+                : sec < 6.0 ? '靜音停頓區段（自動剪除目標）'
+                : '場景 3 · 結尾總結（有聲）';
+              g.fillText(title, 54, 82);
+              g.fillStyle = '#CBD5E1';
+              g.font = '600 18px monospace';
+              g.fillText(`DEMO TIME ${sec.toFixed(2)}s / 8.40s`, 54, 118);
+
+              if (elapsed < durationMs) requestAnimationFrame(draw);
+              else if (recorder.state !== 'inactive') recorder.stop();
+            }
+            requestAnimationFrame(draw);
+          });
+
+          closeModal();
+          const ext = bestCodec.ext || 'webm';
+          const demoFile = new File([blob], `AutoCut_智慧範例.${ext}`, { type: blob.type || 'video/webm' });
+          await addVideoFiles([demoFile], [`AutoCut_智慧範例.${ext}`]);
+          await generateSynthBeatBgm();
+          await runAnalysisWorkflow();
+        } catch (err) {
+          closeModal();
+          showToast('範例影片合成失敗，請直接上傳本機影片', 'error');
+        } finally {
+          state.isGeneratingDemo = false;
+        }
+      }
+
+      // ==========================================
+      // 10. Visual Analysis Timeline Canvas Renderer
+      // ==========================================
+      function drawAnalysisTimeline() {
+        const rect = els.timelineWrap.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const W = Math.max(100, Math.floor(rect.width));
+        const H = Math.max(80, Math.floor(rect.height));
+        if (els.analysisCanvas.width !== Math.floor(W * dpr) || els.analysisCanvas.height !== Math.floor(H * dpr)) {
+          els.analysisCanvas.width = Math.floor(W * dpr);
+          els.analysisCanvas.height = Math.floor(H * dpr);
+        }
+
+        actx2d.save();
+        actx2d.scale(dpr, dpr);
+        actx2d.fillStyle = '#0B0D12';
+        actx2d.fillRect(0, 0, W, H);
+
+        // Subtle grid lines
+        actx2d.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+        actx2d.lineWidth = 1;
+        for (let y = 24; y < H; y += 24) {
+          actx2d.beginPath(); actx2d.moveTo(0, y); actx2d.lineTo(W, y); actx2d.stroke();
+        }
+
+        const src = getActiveSource();
+        const isBeat = state.mode === 'beatsync';
+        const refDur = isBeat
+          ? (state.bgm.loaded ? Math.min(state.params.beatMaxDur, state.bgm.duration) : 0)
+          : (src ? src.duration : 0);
+
+        if (refDur <= 0) {
+          actx2d.fillStyle = '#64748B';
+          actx2d.font = '12px Inter, Noto Sans TC, sans-serif';
+          actx2d.textAlign = 'center';
+          actx2d.fillText('載入影片並執行分析後，此處將即時顯示波形、動態曲線與剪輯標記', W / 2, H / 2 + 4);
+          actx2d.restore();
+          return;
+        }
+
+        // 1. Shade kept / cut regions
+        if (state.mode === 'silence' && src && src.analyzedAudio) {
+          // Dim red full background for cut areas, then paint amber for kept areas
+          actx2d.fillStyle = 'rgba(244, 63, 94, 0.13)';
+          actx2d.fillRect(0, 0, W, H);
+          state.segments.forEach(seg => {
+            if (!seg.enabled || seg.sourceId !== src.id) return;
+            const x1 = (seg.start / refDur) * W;
+            const x2 = (seg.end / refDur) * W;
+            actx2d.fillStyle = 'rgba(245, 158, 11, 0.20)';
+            actx2d.fillRect(x1, 0, Math.max(2, x2 - x1), H);
+            actx2d.fillStyle = '#F59E0B';
+            actx2d.fillRect(x1, 0, Math.max(2, x2 - x1), 3);
+          });
+        } else if (state.mode === 'highlights' && src) {
+          state.segments.forEach(seg => {
+            if (!seg.enabled || seg.sourceId !== src.id) return;
+            const x1 = (seg.start / refDur) * W;
+            const x2 = (seg.end / refDur) * W;
+            actx2d.fillStyle = 'rgba(245, 158, 11, 0.24)';
+            actx2d.fillRect(x1, 0, Math.max(2, x2 - x1), H);
+            actx2d.fillStyle = '#F59E0B';
+            actx2d.fillRect(x1, 0, Math.max(2, x2 - x1), 3);
+          });
+        } else if (state.mode === 'scenes' && src) {
+          state.segments.forEach((seg, idx) => {
+            if (seg.sourceId !== src.id) return;
+            const x1 = (seg.start / refDur) * W;
+            const x2 = (seg.end / refDur) * W;
+            actx2d.fillStyle = seg.enabled
+              ? (idx % 2 === 0 ? 'rgba(56, 189, 248, 0.16)' : 'rgba(59, 130, 246, 0.12)')
+              : 'rgba(15, 23, 42, 0.5)';
+            actx2d.fillRect(x1, 0, Math.max(2, x2 - x1), H);
+            if (idx > 0) {
+              actx2d.strokeStyle = '#F59E0B';
+              actx2d.lineWidth = 1.5;
+              actx2d.beginPath(); actx2d.moveTo(x1, 0); actx2d.lineTo(x1, H); actx2d.stroke();
+            }
+          });
+        } else if (isBeat && state.bgm.loaded) {
+          state.segments.forEach((seg, idx) => {
+            if (!seg.enabled || seg.beatStart == null) return;
+            const x1 = (seg.beatStart / refDur) * W;
+            const x2 = (seg.beatEnd / refDur) * W;
+            actx2d.fillStyle = idx % 2 === 0 ? 'rgba(245, 158, 11, 0.18)' : 'rgba(16, 185, 129, 0.14)';
+            actx2d.fillRect(x1, 0, Math.max(2, x2 - x1), H);
+            actx2d.strokeStyle = 'rgba(245, 158, 11, 0.7)';
+            actx2d.lineWidth = 1;
+            actx2d.beginPath(); actx2d.moveTo(x1, 0); actx2d.lineTo(x1, H); actx2d.stroke();
+          });
+        }
+
+        // 2. Draw data curves / waveforms
+        if (state.mode === 'silence' && src && src.audioDb) {
+          const db = src.audioDb;
+          const bars = Math.min(W, 360);
+          const barW = W / bars;
+          for (let b = 0; b < bars; b++) {
+            const idx = Math.floor((b / bars) * db.length);
+            const norm = Math.max(0, Math.min(1, (db[idx] + 60) / 60));
+            const bh = norm * (H - 18);
+            actx2d.fillStyle = db[idx] >= state.params.silenceDb ? 'rgba(251, 191, 36, 0.9)' : 'rgba(148, 163, 184, 0.35)';
+            actx2d.fillRect(b * barW, H - bh - 4, Math.max(1, barW - 0.8), bh);
+          }
+          // Threshold dashed line
+          const thNorm = Math.max(0, Math.min(1, (state.params.silenceDb + 60) / 60));
+          const thY = H - thNorm * (H - 18) - 4;
+          actx2d.save();
+          actx2d.strokeStyle = '#FB7185';
+          actx2d.setLineDash([5, 4]);
+          actx2d.lineWidth = 1.5;
+          actx2d.beginPath(); actx2d.moveTo(0, thY); actx2d.lineTo(W, thY); actx2d.stroke();
+          actx2d.fillStyle = '#FDA4AF';
+          actx2d.font = '600 10px monospace';
+          actx2d.fillText(`${state.params.silenceDb} dB`, 6, Math.max(12, thY - 4));
+          actx2d.restore();
+        } else if (state.mode === 'highlights' && src) {
+          const drawCurve = (arr, color) => {
+            if (!arr || arr.length < 2) return;
+            actx2d.beginPath();
+            for (let i = 0; i < arr.length; i++) {
+              const x = (i / (arr.length - 1)) * W;
+              const y = H - 8 - Math.min(1, arr[i]) * (H - 22);
+              if (i === 0) actx2d.moveTo(x, y); else actx2d.lineTo(x, y);
+            }
+            actx2d.strokeStyle = color;
+            actx2d.lineWidth = 1.8;
+            actx2d.stroke();
+          };
+          drawCurve(src.audioEnergy, '#F59E0B');
+          drawCurve(src.visualMotion, '#38BDF8');
+        } else if (state.mode === 'scenes' && src && src.visualScene) {
+          const sc = src.visualScene;
+          actx2d.beginPath();
+          for (let i = 0; i < sc.length; i++) {
+            const x = (i / Math.max(1, sc.length - 1)) * W;
+            const y = H - 8 - Math.min(1, sc[i] * 1.6) * (H - 22);
+            if (i === 0) actx2d.moveTo(x, y); else actx2d.lineTo(x, y);
+          }
+          actx2d.strokeStyle = '#38BDF8';
+          actx2d.lineWidth = 2;
+          actx2d.stroke();
+        } else if (isBeat && state.bgm.loaded && state.bgm.waveform) {
+          const wf = state.bgm.waveform;
+          const maxBin = Math.min(wf.length, Math.ceil(refDur / state.bgm.waveStepSec));
+          const bars = Math.min(W, 360);
+          const barW = W / bars;
+          for (let b = 0; b < bars; b++) {
+            const idx = Math.floor((b / bars) * maxBin);
+            const bh = Math.min(1, wf[idx] || 0) * (H - 22);
+            actx2d.fillStyle = 'rgba(52, 211, 153, 0.72)';
+            actx2d.fillRect(b * barW, (H - bh) / 2, Math.max(1, barW - 0.8), bh);
+          }
+          // Draw beat pins
+          state.bgm.beats.forEach(bt => {
+            if (bt > refDur) return;
+            const x = (bt / refDur) * W;
+            actx2d.fillStyle = '#34D399';
+            actx2d.beginPath(); actx2d.arc(x, 8, 2.5, 0, Math.PI * 2); actx2d.fill();
+          });
+        }
+
+        // 3. Draw playhead
+        let playX = 0;
+        if (state.previewMode === 'orig') {
+          playX = (state.currentTime / refDur) * W;
+        } else if (isBeat) {
+          playX = (state.currentTime / refDur) * W;
+        } else {
+          const layout = getCutTimelineLayout();
+          const cur = layout.items.find(it => state.currentTime >= it.tStart && state.currentTime <= it.tEnd);
+          if (cur) {
+            const srcT = cur.seg.start + (state.currentTime - cur.tStart);
+            playX = (srcT / refDur) * W;
+          } else if (layout.items.length > 0 && state.currentTime >= layout.totalDur) {
+            const last = layout.items[layout.items.length - 1];
+            playX = (last.seg.end / refDur) * W;
+          }
+        }
+        playX = Math.max(1, Math.min(W - 1, playX));
+        actx2d.strokeStyle = '#EF4444';
+        actx2d.lineWidth = 2;
+        actx2d.beginPath(); actx2d.moveTo(playX, 0); actx2d.lineTo(playX, H); actx2d.stroke();
+        actx2d.fillStyle = '#EF4444';
+        actx2d.beginPath(); actx2d.moveTo(playX - 5, 0); actx2d.lineTo(playX + 5, 0); actx2d.lineTo(playX, 7); actx2d.closePath(); actx2d.fill();
+
+        actx2d.restore();
+      }
+
+      // ==========================================
+      // 11. UI Rendering & Synchronization
+      // ==========================================
+      function updateAllUI() {
+        const meta = MODE_META[state.mode];
+        els.modeHintPill.textContent = meta.hint;
+        els.paramsTitle.innerHTML = `<i data-lucide="settings-2" class="w-4 h-4 text-amber-400"></i> ${meta.title}`;
+        els.timelineTitle.textContent = meta.timelineTitle;
+        els.btnRunAnalyzeLabel.textContent = meta.btnLabel;
+        els.timelineLegend.innerHTML = meta.legend.map(l =>
+          `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm ${l.cls}"></span>${l.text}</span>`
+        ).join('');
+
+        // Mode tabs active styling
+        els.modeBtns.forEach(btn => {
+          const active = btn.dataset.mode === state.mode;
+          btn.setAttribute('aria-selected', String(active));
+          btn.className = active
+            ? 'mode-btn text-left p-2.5 rounded-xl border transition cursor-pointer bg-amber-500/15 border-amber-500/60 text-slate-100'
+            : 'mode-btn text-left p-2.5 rounded-xl border transition cursor-pointer bg-studio-card/70 border-studio-border text-slate-300 hover:bg-studio-hover';
+        });
+
+        els.panelSilence.classList.toggle('hidden', state.mode !== 'silence');
+        els.panelHighlights.classList.toggle('hidden', state.mode !== 'highlights');
+        els.panelScenes.classList.toggle('hidden', state.mode !== 'scenes');
+        els.panelBeatSync.classList.toggle('hidden', state.mode !== 'beatsync');
+
+        // Empty state
+        const hasSources = state.sources.length > 0;
+        els.canvasEmptyState.classList.toggle('hidden', hasSources);
+        els.sourceCountTag.textContent = `(${state.sources.length})`;
+
+        // BGM status
+        if (state.bgm.loaded) {
+          els.bgmBpmBadge.textContent = `${state.bgm.bpm || '--'} BPM · ${state.bgm.beats.length} 拍`;
+          els.bgmNameDisplay.textContent = `${state.bgm.name} (${formatTime(state.bgm.duration)})`;
+        } else {
+          els.bgmBpmBadge.textContent = '未載入';
+          els.bgmNameDisplay.textContent = '請匯入音樂檔，或一鍵生成 120 BPM 內建節奏';
+        }
+
+        // Source analysis status
+        const activeSrc = getActiveSource();
+        if (!activeSrc) {
+          els.analysisStatusBadge.textContent = '等待匯入影片';
+        } else if (state.mode === 'silence') {
+          els.analysisStatusBadge.textContent = activeSrc.analyzedAudio ? '已解碼音軌 · 即時微調' : '待分析音軌';
+        } else if (state.mode === 'highlights') {
+          els.analysisStatusBadge.textContent = activeSrc.analyzedVisual ? '已掃描影音 · 即時微調' : '待掃描影音';
+        } else if (state.mode === 'scenes') {
+          els.analysisStatusBadge.textContent = activeSrc.analyzedVisual ? '已掃描鏡頭 · 即時微調' : '待掃描畫面';
+        } else {
+          els.analysisStatusBadge.textContent = state.bgm.loaded ? '已偵測節拍 · 即時微調' : '待載入音樂';
+        }
+
+        // Metrics
+        const layout = getCutTimelineLayout();
+        const origDur = state.mode === 'beatsync'
+          ? state.sources.reduce((a, s) => a + s.duration, 0)
+          : (activeSrc ? activeSrc.duration : 0);
+        const cutDur = layout.totalDur;
+        const savedPct = origDur > 0 && cutDur > 0 ? Math.max(0, Math.round((1 - cutDur / origDur) * 100)) : 0;
+
+        els.metricOrigDur.textContent = formatTime(origDur);
+        els.metricCutDur.textContent = formatTime(cutDur);
+        els.metricSavedBadge.textContent = state.mode === 'beatsync'
+          ? `共 ${layout.items.length} 卡點`
+          : `精簡 ${savedPct}%`;
+        els.headerStatsBadge.textContent = !hasSources
+          ? '尚未載入影片'
+          : layout.items.length > 0
+            ? `${layout.items.length} 段精剪 · ${formatTime(cutDur)}`
+            : `${state.sources.length} 部素材`;
+
+        const canExport = layout.items.length > 0;
+        els.btnExport.disabled = !canExport;
+        els.btnExportEdl.disabled = !canExport;
+        els.btnRunAnalyze.disabled = !hasSources;
+        els.btnPlayPause.disabled = !hasSources;
+        els.btnPrevSeg.disabled = !canExport;
+        els.btnNextSeg.disabled = !canExport;
+        els.btnKeepAll.disabled = state.segments.length === 0;
+        els.btnInvertKeep.disabled = state.segments.length === 0;
+        els.btnSortChrono.disabled = state.segments.length === 0;
+
+        renderSourceList();
+        renderSegmentList();
+        updatePreviewToggleUI();
+        updateTimeUI();
+        drawAnalysisTimeline();
+        lucide.createIcons();
+      }
+
+      function renderSourceList() {
+        if (state.sources.length === 0) {
+          els.sourceListContainer.innerHTML = '';
+          return;
+        }
+        els.sourceListContainer.innerHTML = state.sources.map((src, idx) => {
+          const isAct = src.id === state.activeSourceId;
+          return `
+            <div data-src-id="${src.id}"
+              class="src-item flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border transition cursor-pointer ${isAct ? 'bg-amber-500/15 border-amber-500/50' : 'bg-studio-card/70 border-studio-border hover:bg-studio-hover'}">
+              <div class="min-w-0 flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded bg-studio-bg border border-studio-border text-[10px] font-mono text-amber-300 shrink-0">#${idx + 1}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-medium text-slate-100 truncate">${escapeHtml(src.name)}</div>
+                  <div class="text-[10px] font-mono text-slate-400">${formatTime(src.duration)} · ${src.width}×${src.height}</div>
+                </div>
+              </div>
+              <button data-remove-src="${src.id}" type="button" title="移除素材"
+                class="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderSegmentList() {
+        const enabledCnt = state.segments.filter(s => s.enabled).length;
+        els.segmentCountSummary.textContent = `${enabledCnt} / ${state.segments.length} 保留`;
+
+        if (state.segments.length === 0) {
+          els.segmentListContainer.innerHTML = `
+            <div class="rounded-lg bg-studio-card/40 border border-studio-border p-5 text-center text-xs text-slate-400">
+              載入影片並執行「智慧分析」後，系統會在此列出所有自動切分片段，可逐段開關保留、微調入出點或調整順序。
+            </div>`;
+          return;
+        }
+
+        els.segmentListContainer.innerHTML = state.segments.map((seg, idx) => {
+          const dur = Math.max(0, seg.end - seg.start);
+          const isSel = seg.id === state.selectedSegmentId;
+          return `
+            <div data-seg-id="${seg.id}"
+              class="seg-row flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-2.5 py-2 rounded-lg border transition ${
+                !seg.enabled
+                  ? 'bg-studio-bg/50 border-studio-border/60 opacity-50'
+                  : isSel
+                    ? 'bg-amber-500/15 border-amber-500/50'
+                    : 'bg-studio-card/70 border-studio-border hover:bg-studio-hover'
+              }">
+              <div class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer seg-jump" data-seg-id="${seg.id}">
+                <input type="checkbox" data-toggle-seg="${seg.id}" ${seg.enabled ? 'checked' : ''}
+                  aria-label="保留片段 ${escapeHtml(seg.label)}"
+                  class="w-4 h-4 rounded accent-amber-500 cursor-pointer shrink-0">
+                <span class="px-1.5 py-0.5 rounded bg-studio-bg border border-studio-border text-[10px] font-mono text-slate-300 shrink-0">#${idx + 1}</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-semibold text-slate-100 truncate">${escapeHtml(seg.label)}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-studio-bg text-[10px] text-amber-300 shrink-0">${escapeHtml(seg.reason || '')}</span>
+                  </div>
+                  <div class="text-[11px] font-mono text-slate-400 tabular-nums">
+                    ${formatTime(seg.start)} → ${formatTime(seg.end)} <span class="text-slate-300">(${dur.toFixed(2)}s)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                <button data-nudge-start="${seg.id}" data-delta="-0.1" type="button" title="起點提早 0.1 秒"
+                  class="px-1.5 py-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-[10px] font-mono text-slate-300 cursor-pointer">-0.1s</button>
+                <button data-nudge-end="${seg.id}" data-delta="0.1" type="button" title="終點延長 0.1 秒"
+                  class="px-1.5 py-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-[10px] font-mono text-slate-300 cursor-pointer">+0.1s</button>
+                <button data-move-seg="${seg.id}" data-dir="-1" type="button" title="上移"
+                  class="p-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-slate-300 cursor-pointer disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>
+                  <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                </button>
+                <button data-move-seg="${seg.id}" data-dir="1" type="button" title="下移"
+                  class="p-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-slate-300 cursor-pointer disabled:opacity-30" ${idx === state.segments.length - 1 ? 'disabled' : ''}>
+                  <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function updatePreviewToggleUI() {
+        const isCut = state.previewMode === 'cut';
+        els.btnViewCut.className = isCut
+          ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer'
+          : 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer';
+        els.btnViewOrig.className = !isCut
+          ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer'
+          : 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer';
+        els.previewMetaText.textContent = isCut ? '僅播放保留片段（自動跳過剪除區）' : '播放原始未剪輯素材';
+      }
+
+      function updateTimeUI() {
+        const total = getCurrentTotalDuration();
+        els.timeCurrent.textContent = formatTime(state.currentTime);
+        els.timeTotal.textContent = formatTime(total);
+      }
+
+      function updatePlayButtonUI() {
+        els.iconPlayPause.setAttribute('data-lucide', state.isPlaying ? 'pause' : 'play');
+        lucide.createIcons({ nodes: [els.btnPlayPause] });
+      }
+
+      // Modal Helpers
+      function openModal(title, desc, canCancel) {
+        els.modalSpinner.classList.remove('hidden');
+        els.modalTitle.textContent = title;
+        els.modalDesc.textContent = desc;
+        els.modalProgressBar.style.width = '0%';
+        els.modalProgressText.textContent = '0%';
+        els.modalSubText.textContent = '初始化中...';
+        els.exportResultBox.classList.add('hidden');
+        els.btnCloseModal.classList.add('hidden');
+        els.modalActionRow.classList.toggle('hidden', !canCancel);
+        els.modalOverlay.classList.remove('hidden');
+      }
+
+      function updateModalProgress(pct, sub) {
+        els.modalProgressBar.style.width = `${pct}%`;
+        els.modalProgressText.textContent = `${pct}%`;
+        if (sub) els.modalSubText.textContent = sub;
+      }
+
+      function closeModal() {
+        els.modalOverlay.classList.add('hidden');
+        els.exportedPreviewVideo.pause();
+      }
+
+      // ==========================================
+      // 12. Event Listeners
+      // ==========================================
+      els.modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const nextMode = btn.dataset.mode;
+          if (nextMode === state.mode) return;
+          pausePlayback();
+          state.mode = nextMode;
+          state.segments = [];
+          state.currentTime = 0;
+          // Auto-recompute immediately if data is already cached!
+          recomputeSegmentsForCurrentMode(true);
+          updateAllUI();
+        });
+      });
+
+      // File Upload & Dropzone
+      const triggerVideoUpload = () => els.fileInputVideos.click();
+      els.btnAddClips.addEventListener('click', triggerVideoUpload);
+      els.btnHeroUpload.addEventListener('click', triggerVideoUpload);
+      els.multiDropZone.addEventListener('click', triggerVideoUpload);
+      els.multiDropZone.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); triggerVideoUpload(); }
+      });
+      els.fileInputVideos.addEventListener('change', e => {
+        if (e.target.files?.length) addVideoFiles(e.target.files);
+        e.target.value = '';
+      });
+
+      ['dragenter', 'dragover'].forEach(ev => {
+        els.multiDropZone.addEventListener(ev, e => { e.preventDefault(); els.multiDropZone.classList.add('drop-active'); });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        els.multiDropZone.addEventListener(ev, e => { e.preventDefault(); els.multiDropZone.classList.remove('drop-active'); });
+      });
+      els.multiDropZone.addEventListener('drop', e => {
+        if (e.dataTransfer?.files?.length) addVideoFiles(e.dataTransfer.files);
+      });
+
+      // BGM controls
+      els.btnUploadBgm.addEventListener('click', () => els.fileInputBgm.click());
+      els.fileInputBgm.addEventListener('change', e => {
+        if (e.target.files?.[0]) loadAndAnalyzeBgm(e.target.files[0]);
+        e.target.value = '';
+      });
+      els.btnGenBeatBgm.addEventListener('click', generateSynthBeatBgm);
+
+      // Source list delegation
+      els.sourceListContainer.addEventListener('click', e => {
+        const rm = e.target.closest('[data-remove-src]');
+        if (rm) { removeSource(Number(rm.dataset.removeSrc)); return; }
+        const row = e.target.closest('[data-src-id]');
+        if (row) {
+          const id = Number(row.dataset.srcId);
+          if (state.activeSourceId !== id) {
+            pausePlayback();
+            state.activeSourceId = id;
+            syncCanvasSize();
+            if (state.mode !== 'beatsync') {
+              state.segments = [];
+              recomputeSegmentsForCurrentMode(true);
+            }
+            updateAllUI();
+            renderPreviewAt(state.currentTime);
+          }
+        }
+      });
+
+      // Parameter Sliders (Instant Recalc!)
+      els.sliderSilenceDb.addEventListener('input', e => {
+        state.params.silenceDb = Number(e.target.value);
+        els.valSilenceDb.textContent = `${state.params.silenceDb} dB`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+      els.sliderMinSilence.addEventListener('input', e => {
+        state.params.minSilence = Number(e.target.value);
+        els.valMinSilence.textContent = `${state.params.minSilence.toFixed(2)} 秒`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+      els.sliderSilencePad.addEventListener('input', e => {
+        state.params.silencePad = Number(e.target.value);
+        els.valSilencePad.textContent = `${state.params.silencePad.toFixed(2)} 秒`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+      els.sliderMinSpeech.addEventListener('input', e => {
+        state.params.minSpeech = Number(e.target.value);
+        els.valMinSpeech.textContent = `${state.params.minSpeech.toFixed(2)} 秒`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+
+      els.sliderHighlightRatio.addEventListener('input', e => {
+        state.params.highlightRatio = Number(e.target.value);
+        els.valHighlightRatio.textContent = `${state.params.highlightRatio}%`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+      els.sliderHighlightClipLen.addEventListener('input', e => {
+        state.params.highlightClipLen = Number(e.target.value);
+        els.valHighlightClipLen.textContent = `${state.params.highlightClipLen.toFixed(1)} 秒`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+      els.sliderAudioWeight.addEventListener('input', e => {
+        const w = Number(e.target.value);
+        state.params.audioWeight = w;
+        els.valAudioWeight.textContent = w === 50 ? '均衡 50/50' : w > 50 ? `偏音量 ${w}%` : `偏動態 ${100 - w}%`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+      els.selectHighlightOrder.addEventListener('change', e => {
+        state.params.highlightOrder = e.target.value;
+        recomputeSegmentsForCurrentMode(false);
+      });
+
+      els.sliderSceneSens.addEventListener('input', e => {
+        state.params.sceneSens = Number(e.target.value);
+        els.valSceneSens.textContent = `${state.params.sceneSens}%`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+      els.sliderMinScene.addEventListener('input', e => {
+        state.params.minScene = Number(e.target.value);
+        els.valMinScene.textContent = `${state.params.minScene.toFixed(1)} 秒`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+
+      els.selectBeatEvery.addEventListener('change', e => {
+        state.params.beatEvery = Number(e.target.value);
+        recomputeSegmentsForCurrentMode(false);
+      });
+      els.sliderBeatSens.addEventListener('input', e => {
+        state.params.beatSens = Number(e.target.value);
+        els.valBeatSens.textContent = `${state.params.beatSens}%`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+      els.sliderBeatMaxDur.addEventListener('input', e => {
+        state.params.beatMaxDur = Number(e.target.value);
+        els.valBeatMaxDur.textContent = `${state.params.beatMaxDur} 秒`;
+        recomputeSegmentsForCurrentMode(false);
+      });
+      els.chkBeatKeepOrigAudio.addEventListener('change', e => {
+        state.params.beatKeepOrigAudio = e.target.checked;
+      });
+
+      // Output Settings
+      els.selectResolution.addEventListener('change', e => {
+        state.resolution = e.target.value;
+        syncCanvasSize();
+        renderPreviewAt(state.currentTime);
+      });
+      els.selectTransition.addEventListener('change', e => {
+        state.transitionSec = Number(e.target.value);
+        updateAllUI();
+      });
+      els.selectFitMode.addEventListener('change', e => {
+        state.fitMode = e.target.value;
+        renderPreviewAt(state.currentTime);
+      });
+      els.selectFps.addEventListener('change', e => {
+        state.fps = Number(e.target.value);
+      });
+
+      // Main Actions
+      els.btnRunAnalyze.addEventListener('click', runAnalysisWorkflow);
+      els.btnLoadDemo.addEventListener('click', generateSmartDemoVideo);
+      els.btnHeroDemo.addEventListener('click', generateSmartDemoVideo);
+      els.btnExport.addEventListener('click', startExport);
+      els.btnExportEdl.addEventListener('click', exportCutListJson);
+
+      els.btnResetAll.addEventListener('click', () => {
+        pausePlayback();
+        state.sources.forEach(disposeSource);
+        state.sources = [];
+        state.activeSourceId = null;
+        state.segments = [];
+        state.selectedSegmentId = null;
+        state.currentTime = 0;
+        if (state.bgm.url) URL.revokeObjectURL(state.bgm.url);
+        state.bgm.loaded = false;
+        state.bgm.url = null;
+        state.bgm.beats = [];
+        state.bgm.bpm = 0;
+        els.bgmAudioEl.removeAttribute('src');
+        updateAllUI();
+        renderPreviewAt(0);
+        showToast('已重置工作區', 'info');
+      });
+
+      // Preview Mode Toggle & Transport
+      els.btnViewCut.addEventListener('click', () => {
+        pausePlayback();
+        state.previewMode = 'cut';
+        state.currentTime = 0;
+        updatePreviewToggleUI();
+        updateTimeUI();
+        renderPreviewAt(0);
+      });
+      els.btnViewOrig.addEventListener('click', () => {
+        pausePlayback();
+        state.previewMode = 'orig';
+        state.currentTime = 0;
+        updatePreviewToggleUI();
+        updateTimeUI();
+        renderPreviewAt(0);
+      });
+
+      els.btnPlayPause.addEventListener('click', () => {
+        if (state.isPlaying) pausePlayback(); else startPlayback();
+      });
+
+      function jumpSegment(delta) {
+        const layout = getCutTimelineLayout();
+        if (layout.items.length === 0) return;
+        pausePlayback();
+        state.previewMode = 'cut';
+        updatePreviewToggleUI();
+        let curIdx = layout.items.findIndex(it => state.currentTime >= it.tStart - 0.05 && state.currentTime < it.tEnd - 0.05);
+        if (curIdx === -1) curIdx = 0;
+        const targetIdx = Math.max(0, Math.min(layout.items.length - 1, curIdx + delta));
+        const target = layout.items[targetIdx];
+        state.currentTime = target.tStart;
+        state.selectedSegmentId = target.seg.id;
+        updateTimeUI();
+        renderSegmentList();
+        renderPreviewAt(state.currentTime);
+      }
+      els.btnPrevSeg.addEventListener('click', () => jumpSegment(-1));
+      els.btnNextSeg.addEventListener('click', () => jumpSegment(1));
+
+      // Timeline Scrubbing
+      let scrubbing = false;
+      function scrubTimeline(clientX) {
+        const rect = els.timelineWrap.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const src = getActiveSource();
+        const isBeat = state.mode === 'beatsync';
+        const refDur = isBeat
+          ? (state.bgm.loaded ? Math.min(state.params.beatMaxDur, state.bgm.duration) : 0)
+          : (src ? src.duration : 0);
+        if (refDur <= 0) return;
+        const refT = ratio * refDur;
+
+        if (state.previewMode === 'orig' || isBeat) {
+          state.currentTime = Math.min(getCurrentTotalDuration(), refT);
+        } else {
+          // Map source timestamp onto nearest kept segment on the cut timeline
+          const layout = getCutTimelineLayout();
+          const match = layout.items.find(it => refT >= it.seg.start && refT <= it.seg.end);
+          if (match) {
+            state.currentTime = match.tStart + (refT - match.seg.start);
+          } else if (layout.items.length > 0) {
+            let best = layout.items[0], bestDist = Infinity;
+            for (const it of layout.items) {
+              const d = Math.min(Math.abs(refT - it.seg.start), Math.abs(refT - it.seg.end));
+              if (d < bestDist) { bestDist = d; best = it; }
+            }
+            state.currentTime = best.tStart;
+          }
+        }
+        updateTimeUI();
+        renderPreviewAt(state.currentTime);
+      }
+
+      els.timelineWrap.addEventListener('pointerdown', e => {
+        pausePlayback();
+        scrubbing = true;
+        els.timelineWrap.setPointerCapture(e.pointerId);
+        scrubTimeline(e.clientX);
+      });
+      els.timelineWrap.addEventListener('pointermove', e => {
+        const rect = els.timelineWrap.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const src = getActiveSource();
+        const refDur = state.mode === 'beatsync'
+          ? (state.bgm.loaded ? Math.min(state.params.beatMaxDur, state.bgm.duration) : 0)
+          : (src ? src.duration : 0);
+        if (refDur > 0) {
+          els.timelineHoverTip.textContent = formatTime(ratio * refDur);
+          els.timelineHoverTip.style.left = `${Math.min(rect.width - 54, Math.max(4, e.clientX - rect.left - 24))}px`;
+          els.timelineHoverTip.classList.remove('hidden');
+        }
+        if (scrubbing) scrubTimeline(e.clientX);
+      });
+      els.timelineWrap.addEventListener('pointerup', () => { scrubbing = false; });
+      els.timelineWrap.addEventListener('pointerleave', () => { els.timelineHoverTip.classList.add('hidden'); });
+
+      // Segment List Delegation
+      els.segmentListContainer.addEventListener('change', e => {
+        const cb = e.target.closest('[data-toggle-seg]');
+        if (!cb) return;
+        const seg = state.segments.find(s => s.id === Number(cb.dataset.toggleSeg));
+        if (seg) {
+          pausePlayback();
+          seg.enabled = cb.checked;
+          state.currentTime = Math.min(state.currentTime, getCurrentTotalDuration());
+          updateAllUI();
+          renderPreviewAt(state.currentTime);
+        }
+      });
+
+      els.segmentListContainer.addEventListener('click', e => {
+        const moveBtn = e.target.closest('[data-move-seg]');
+        if (moveBtn) {
+          const id = Number(moveBtn.dataset.moveSeg);
+          const dir = Number(moveBtn.dataset.dir);
+          const idx = state.segments.findIndex(s => s.id === id);
+          const target = idx + dir;
+          if (idx !== -1 && target >= 0 && target < state.segments.length) {
+            pausePlayback();
+            const [item] = state.segments.splice(idx, 1);
+            state.segments.splice(target, 0, item);
+            updateAllUI();
+          }
+          return;
+        }
+        const nudgeStart = e.target.closest('[data-nudge-start]');
+        if (nudgeStart) {
+          const seg = state.segments.find(s => s.id === Number(nudgeStart.dataset.nudgeStart));
+          if (seg) {
+            seg.start = Number(Math.max(0, Math.min(seg.end - 0.15, seg.start + Number(nudgeStart.dataset.delta))).toFixed(2));
+            updateAllUI();
+            renderPreviewAt(state.currentTime);
+          }
+          return;
+        }
+        const nudgeEnd = e.target.closest('[data-nudge-end]');
+        if (nudgeEnd) {
+          const seg = state.segments.find(s => s.id === Number(nudgeEnd.dataset.nudgeEnd));
+          const src = seg ? getSourceById(seg.sourceId) : null;
+          if (seg && src) {
+            seg.end = Number(Math.min(src.duration, Math.max(seg.start + 0.15, seg.end + Number(nudgeEnd.dataset.delta))).toFixed(2));
+            updateAllUI();
+            renderPreviewAt(state.currentTime);
+          }
+          return;
+        }
+        if (e.target.closest('input[type="checkbox"]')) return;
+        const jump = e.target.closest('.seg-jump');
+        if (jump) {
+          const id = Number(jump.dataset.segId);
+          state.selectedSegmentId = id;
+          const layout = getCutTimelineLayout();
+          const item = layout.items.find(it => it.seg.id === id);
+          pausePlayback();
+          if (item) {
+            state.previewMode = 'cut';
+            state.currentTime = item.tStart;
+          } else {
+            const seg = state.segments.find(s => s.id === id);
+            if (seg) {
+              state.previewMode = 'orig';
+              state.currentTime = seg.start;
+            }
+          }
+          updatePreviewToggleUI();
+          updateTimeUI();
+          renderSegmentList();
+          renderPreviewAt(state.currentTime);
+        }
+      });
+
+      // Segment Batch Buttons
+      els.btnKeepAll.addEventListener('click', () => {
+        state.segments.forEach(s => { s.enabled = true; });
+        updateAllUI();
+        renderPreviewAt(state.currentTime);
+      });
+      els.btnInvertKeep.addEventListener('click', () => {
+        state.segments.forEach(s => { s.enabled = !s.enabled; });
+        state.currentTime = 0;
+        updateAllUI();
+        renderPreviewAt(0);
+      });
+      els.btnSortChrono.addEventListener('click', () => {
+        state.segments.sort((a, b) => a.start - b.start);
+        updateAllUI();
+        renderPreviewAt(state.currentTime);
+      });
+
+      // Modal buttons
+      els.btnCancelModal.addEventListener('click', () => { state.cancelFlag = true; });
+      els.btnCloseModal.addEventListener('click', closeModal);
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', e => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (state.isPlaying) pausePlayback(); else startPlayback();
+        } else if (e.code === 'ArrowLeft') {
+          e.preventDefault();
+          jumpSegment(-1);
+        } else if (e.code === 'ArrowRight') {
+          e.preventDefault();
+          jumpSegment(1);
+        }
+      });
+
+      window.addEventListener('resize', () => drawAnalysisTimeline());
+
+      // Initial render
+      updateAllUI();
+      renderPreviewAt(0);
+    })();
+  </script>
+</body>
+</html>

@@ -12,6 +12,7 @@
 │   ├── index.html                # 首頁
 │   ├── dualcut/index.html        # DualCut Pro Studio 剪輯與合併編輯器
 │   ├── privacyblur/index.html    # PrivacyBlur Studio 人臉與螢幕遮蔽編輯器
+│   ├── autocut/index.html        # AutoCut Studio 智慧自動剪片工作站
 │   └── assets/                   # 樣式、共用腳本、SVG 與本機模型資源
 ├── README.md
 └── tailwind.config.cjs
@@ -23,7 +24,7 @@
 python3 -m http.server 8000 --directory public --bind 127.0.0.1
 ```
 
-若在 `public/dualcut/index.html` 或 `public/privacyblur/index.html` 中新增 Tailwind CSS 類別，請重新編譯樣式表：
+若在 `public/dualcut/index.html`、`public/privacyblur/index.html` 或 `public/autocut/index.html` 中新增 Tailwind CSS 類別，請重新編譯樣式表：
 
 ```sh
 npx --yes tailwindcss@3.4.17 -o public/assets/tailwind.css --minify
