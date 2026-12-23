@@ -69,6 +69,22 @@
     input[type="range"]::-webkit-slider-thumb:hover {
       transform: scale(1.15);
     }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #1E293B;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #10B981;
+      border: 2px solid #0B0F17;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-moz-range-thumb:hover {
+      transform: scale(1.15);
+    }
 
     .stage-checker {
       background-image:
@@ -202,7 +218,7 @@
               <i data-lucide="skip-back" class="w-4 h-4"></i>
             </button>
             <button id="btnPlayPause" type="button" title="播放 / 暫停 (Space)" aria-label="播放或暫停" class="cursor-pointer w-10 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center transition shadow-sm shadow-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
-              <i id="playPauseIcon" data-lucide="play" class="w-5 h-5 fill-current"></i>
+              <i data-lucide="play" class="w-5 h-5 fill-current"></i>
             </button>
             <button id="btnStepForward" type="button" title="前進 0.1 秒 (→)" aria-label="前進 0.1 秒" class="cursor-pointer w-9 h-9 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 flex items-center justify-center border border-slate-700/80 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
               <i data-lucide="skip-forward" class="w-4 h-4"></i>
@@ -215,8 +231,8 @@
           </div>
 
           <div class="flex items-center gap-2">
-            <button id="btnMute" type="button" title="靜音切換" aria-label="靜音切換" class="cursor-pointer w-9 h-9 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 flex items-center justify-center border border-slate-700/80 transition">
-              <i id="muteIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+            <button id="btnMute" type="button" title="靜音切換" aria-label="靜音切換" aria-pressed="false" class="cursor-pointer w-9 h-9 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 flex items-center justify-center border border-slate-700/80 transition">
+              <i data-lucide="volume-2" class="w-4 h-4"></i>
             </button>
             <select id="playbackSpeed" aria-label="播放速度" class="cursor-pointer bg-slate-800/90 text-slate-200 text-xs font-medium rounded-lg px-2.5 py-2 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400">
               <option value="0.5">0.5x</option>
@@ -256,17 +272,17 @@
     <!-- Right Inspector Panel -->
     <aside class="lg:col-span-4 bg-[#111827] border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
       <!-- Tabs -->
-      <nav aria-label="控制面板分頁" class="grid grid-cols-3 border-b border-slate-800 bg-[#0F1522]">
-        <button id="tabBtnFaces" type="button" data-tab="faces" class="cursor-pointer py-3 px-2 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 border-emerald-400 text-emerald-300 transition">
+      <nav role="tablist" aria-label="控制面板分頁" class="grid grid-cols-3 border-b border-slate-800 bg-[#0F1522]">
+        <button id="tabBtnFaces" type="button" role="tab" aria-selected="true" aria-controls="tabPanelFaces" data-tab="faces" class="cursor-pointer py-3 px-2 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 border-emerald-400 text-emerald-300 transition">
           <i data-lucide="user-round-search" class="w-4 h-4"></i>
           <span>人臉追蹤</span>
         </button>
-        <button id="tabBtnManual" type="button" data-tab="manual" class="cursor-pointer py-3 px-2 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+        <button id="tabBtnManual" type="button" role="tab" aria-selected="false" aria-controls="tabPanelManual" data-tab="manual" class="cursor-pointer py-3 px-2 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
           <i data-lucide="monitor-off" class="w-4 h-4"></i>
           <span>螢幕遮蔽</span>
-          <span id="manualCountPill" class="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500/20 text-amber-300 tabular-nums">1</span>
+          <span id="manualCountPill" class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 tabular-nums">1</span>
         </button>
-        <button id="tabBtnStyle" type="button" data-tab="style" class="cursor-pointer py-3 px-2 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+        <button id="tabBtnStyle" type="button" role="tab" aria-selected="false" aria-controls="tabPanelStyle" data-tab="style" class="cursor-pointer py-3 px-2 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
           <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
           <span>樣式與匯出</span>
         </button>
@@ -276,7 +292,7 @@
       <div class="p-4 flex flex-col gap-4 max-h-[calc(100vh-140px)] overflow-y-auto">
 
         <!-- TAB 1: AUTO FACE TRACKING -->
-        <div id="tabPanelFaces" class="flex flex-col gap-4">
+        <div id="tabPanelFaces" role="tabpanel" aria-labelledby="tabBtnFaces" class="flex flex-col gap-4">
           <div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800">
             <div>
               <div class="text-sm font-medium text-slate-100">啟用自動人臉模糊</div>
@@ -360,7 +376,7 @@
         </div>
 
         <!-- TAB 2: MANUAL SCREEN / OBJECT MASKS -->
-        <div id="tabPanelManual" class="hidden flex-col gap-4">
+        <div id="tabPanelManual" role="tabpanel" aria-labelledby="tabBtnManual" class="hidden flex-col gap-4">
           <div class="grid grid-cols-2 gap-2">
             <button id="btnAddRectMask" type="button" class="cursor-pointer py-2.5 px-3 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 flex items-center justify-center gap-1.5 transition">
               <i data-lucide="rectangle-horizontal" class="w-4 h-4"></i>
@@ -442,7 +458,7 @@
         </div>
 
         <!-- TAB 3: STYLE & EXPORT -->
-        <div id="tabPanelStyle" class="hidden flex-col gap-4">
+        <div id="tabPanelStyle" role="tabpanel" aria-labelledby="tabBtnStyle" class="hidden flex-col gap-4">
           <div class="flex flex-col gap-2">
             <span class="text-xs font-semibold text-slate-300">遮蔽樣式</span>
             <div class="grid grid-cols-3 gap-2">
@@ -492,9 +508,9 @@
                 <label for="selectExportRes" class="block text-[11px] font-medium text-slate-400 mb-1">輸出解析度</label>
                 <select id="selectExportRes" class="cursor-pointer w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-400">
                   <option value="original" selected>原始解析度（預設）</option>
-                  <option value="4k">4K UHD (2160p)</option>
-                  <option value="1080p">1080p Full HD</option>
-                  <option value="720p">720p HD</option>
+                  <option value="2160">4K UHD (2160p)</option>
+                  <option value="1080">1080p Full HD</option>
+                  <option value="720">720p HD</option>
                 </select>
               </div>
               <div>
@@ -547,10 +563,10 @@
   </main>
 
   <!-- Toast Container -->
-  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+  <div id="toastContainer" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
 
         <!-- Scan / Export Overlay -->
-        <div id="stageOverlay" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-50">
+        <div id="stageOverlay" role="dialog" aria-modal="true" aria-labelledby="overlayTitle" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-50">
           <div class="w-full max-w-md bg-[#111827] border border-slate-700 rounded-2xl p-5 shadow-2xl">
             <div class="flex items-center justify-center gap-2 text-emerald-400 mb-2">
               <i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
@@ -640,7 +656,8 @@
 
         // Demo playback timing
         lastRafTime: 0,
-        rafId: null
+        rafId: null,
+        hasUserEdits: false
       };
 
       // ============================================================
@@ -677,11 +694,9 @@
         btnCompareOriginal: document.getElementById('btnCompareOriginal'),
 
         btnPlayPause: document.getElementById('btnPlayPause'),
-        playPauseIcon: document.getElementById('playPauseIcon'),
         btnStepBack: document.getElementById('btnStepBack'),
         btnStepForward: document.getElementById('btnStepForward'),
         btnMute: document.getElementById('btnMute'),
-        muteIcon: document.getElementById('muteIcon'),
         playbackSpeed: document.getElementById('playbackSpeed'),
         timeCurrent: document.getElementById('timeCurrent'),
         timeDuration: document.getElementById('timeDuration'),
@@ -739,16 +754,14 @@
         toastContainer: document.getElementById('toastContainer')
       };
 
-      const ctx = el.canvas.getContext('2d', { willReadFrequently: true });
+      const ctx = el.canvas.getContext('2d');
       // Offscreen canvas for raw source frame & blur/pixelate operations
       const rawCanvas = document.createElement('canvas');
-      const rawCtx = rawCanvas.getContext('2d', { willReadFrequently: true });
+      const rawCtx = rawCanvas.getContext('2d');
       const workCanvas = document.createElement('canvas');
-      const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+      const workCtx = workCanvas.getContext('2d');
       const tileCanvas = document.createElement('canvas');
-      const tileCtx = tileCanvas.getContext('2d', { willReadFrequently: true });
-      const maskCanvas = document.createElement('canvas');
-      const maskCtx = maskCanvas.getContext('2d');
+      const tileCtx = tileCanvas.getContext('2d');
       const yunetCanvas = document.createElement('canvas');
       yunetCanvas.width = 640;
       yunetCanvas.height = 640;
@@ -757,15 +770,11 @@
       const exportCanvas = document.createElement('canvas');
       const exportCtx = exportCanvas.getContext('2d');
       const exportStageCanvas = document.createElement('canvas');
-      const exportStageCtx = exportStageCanvas.getContext('2d', { willReadFrequently: true });
+      const exportStageCtx = exportStageCanvas.getContext('2d');
       const exportRawCanvas = document.createElement('canvas');
-      const exportRawCtx = exportRawCanvas.getContext('2d', { willReadFrequently: true });
+      const exportRawCtx = exportRawCanvas.getContext('2d');
       const thumbCanvas = document.createElement('canvas');
       const thumbCtx = thumbCanvas.getContext('2d');
-
-      // Web Audio context for audio passthrough during export
-      let audioCtx = null;
-      let mediaElementSource = null;
 
       // ============================================================
       // 3. Utilities
@@ -780,6 +789,28 @@
 
       function clamp(val, min, max) {
         return Math.max(min, Math.min(max, val));
+      }
+
+      function seekVideoElement(videoEl, targetTime, timeoutMs = 4000) {
+        const target = Math.max(0, targetTime);
+        if (Math.abs(videoEl.currentTime - target) < 0.001 && videoEl.readyState >= 2) {
+          return Promise.resolve();
+        }
+        return new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            videoEl.removeEventListener('seeked', finish);
+            videoEl.removeEventListener('error', finish);
+            resolve();
+          };
+          const timer = setTimeout(finish, timeoutMs);
+          videoEl.addEventListener('seeked', finish, { once: true });
+          videoEl.addEventListener('error', finish, { once: true });
+          videoEl.currentTime = target;
+        });
       }
 
       function showToast(msg, type = 'info') {
@@ -921,46 +952,54 @@
         }
 
         const tensor = new window.ort.Tensor('float32', yunetBuffer, [1, 3, INPUT_SIZE, INPUT_SIZE]);
-        const outputs = await state.yunetSession.run({ input: tensor });
-        const boxes = [];
-        const thresh = state.faceConfidence;
+        let outputs = null;
+        try {
+          outputs = await state.yunetSession.run({ input: tensor });
+          const boxes = [];
+          const thresh = state.faceConfidence;
 
-        for (const stride of [8, 16, 32]) {
-          const cls = outputs[`cls_${stride}`].data;
-          const obj = outputs[`obj_${stride}`].data;
-          const bbox = outputs[`bbox_${stride}`].data;
-          const cols = INPUT_SIZE / stride;
-          const count = cls.length;
+          for (const stride of [8, 16, 32]) {
+            const cls = outputs[`cls_${stride}`].data;
+            const obj = outputs[`obj_${stride}`].data;
+            const bbox = outputs[`bbox_${stride}`].data;
+            const cols = INPUT_SIZE / stride;
+            const count = cls.length;
 
-          for (let i = 0; i < count; i++) {
-            const cScore = cls[i] < 0 ? 0 : (cls[i] > 1 ? 1 : cls[i]);
-            const oScore = obj[i] < 0 ? 0 : (obj[i] > 1 ? 1 : obj[i]);
-            const score = Math.sqrt(cScore * oScore);
-            if (score < thresh) continue;
+            for (let i = 0; i < count; i++) {
+              const cScore = cls[i] < 0 ? 0 : (cls[i] > 1 ? 1 : cls[i]);
+              const oScore = obj[i] < 0 ? 0 : (obj[i] > 1 ? 1 : obj[i]);
+              const score = Math.sqrt(cScore * oScore);
+              if (score < thresh) continue;
 
-            const r = Math.floor(i / cols);
-            const c = i % cols;
-            const bi = i * 4;
-            const cx = (c + bbox[bi]) * stride;
-            const cy = (r + bbox[bi + 1]) * stride;
-            const bw = Math.exp(bbox[bi + 2]) * stride;
-            const bh = Math.exp(bbox[bi + 3]) * stride;
-            const x1 = ox + (cx - bw * 0.5) / scale;
-            const y1 = oy + (cy - bh * 0.5) / scale;
-            const rw = bw / scale;
-            const rh = bh / scale;
-            const ar = rw / (rh + 1e-6);
-            if (rw < 14 || rh < 16 || ar < 0.38 || ar > 1.85) continue;
-            boxes.push({
-              x: x1,
-              y: y1,
-              w: rw,
-              h: rh,
-              score
-            });
+              const r = Math.floor(i / cols);
+              const c = i % cols;
+              const bi = i * 4;
+              const cx = (c + bbox[bi]) * stride;
+              const cy = (r + bbox[bi + 1]) * stride;
+              const bw = Math.exp(bbox[bi + 2]) * stride;
+              const bh = Math.exp(bbox[bi + 3]) * stride;
+              const x1 = ox + (cx - bw * 0.5) / scale;
+              const y1 = oy + (cy - bh * 0.5) / scale;
+              const rw = bw / scale;
+              const rh = bh / scale;
+              const ar = rw / (rh + 1e-6);
+              if (rw < 14 || rh < 16 || ar < 0.38 || ar > 1.85) continue;
+              boxes.push({
+                x: x1,
+                y: y1,
+                w: rw,
+                h: rh,
+                score
+              });
+            }
+          }
+          return boxes;
+        } finally {
+          tensor.dispose?.();
+          if (outputs) {
+            for (const t of Object.values(outputs)) t?.dispose?.();
           }
         }
-        return boxes;
       }
 
       async function detectFacesOnCanvas(sourceCanvas, useTiles = false) {
@@ -1386,51 +1425,69 @@
         probe.playsInline = true;
         probe.preload = 'auto';
 
-        await new Promise((res) => {
-          probe.onloadeddata = () => res();
-          probe.onerror = () => res();
-        });
-        if (jobId !== state.filmstripJobId || !probe.duration) return;
-
-        const dur = state.duration;
-        const aspect = (probe.videoWidth || 16) / (probe.videoHeight || 9);
-        const th = 96;
-        const tw = Math.max(54, Math.min(180, Math.round(th * aspect)));
-        thumbCanvas.width = tw;
-        thumbCanvas.height = th;
-
-        for (let i = 0; i < count; i++) {
-          if (jobId !== state.filmstripJobId) return;
-          const t = Math.min(dur - 0.05, (i / Math.max(1, count - 1)) * dur);
+        try {
           await new Promise((res) => {
-            const onSeeked = () => {
-              probe.removeEventListener('seeked', onSeeked);
+            let settled = false;
+            const done = () => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              probe.removeEventListener('loadeddata', done);
+              probe.removeEventListener('error', done);
               res();
             };
-            probe.addEventListener('seeked', onSeeked, { once: true });
-            probe.currentTime = Math.max(0, t);
+            const timer = setTimeout(done, 4000);
+            probe.addEventListener('loadeddata', done, { once: true });
+            probe.addEventListener('error', done, { once: true });
           });
-          if (jobId !== state.filmstripJobId) return;
-          thumbCtx.drawImage(probe, 0, 0, tw, th);
+          if (jobId !== state.filmstripJobId || !probe.duration) return;
 
-          const cell = document.createElement('div');
-          cell.className = 'relative flex-1 h-full border-r border-slate-900/80 last:border-r-0 overflow-hidden';
-          const img = document.createElement('img');
-          img.src = thumbCanvas.toDataURL('image/jpeg', 0.68);
-          img.alt = `影格 ${formatTime(t)}`;
-          img.className = 'w-full h-full object-cover';
-          const stamp = document.createElement('span');
-          stamp.className = 'hidden sm:block absolute bottom-3.5 left-1 text-[9px] font-medium text-slate-200/90 bg-slate-950/65 px-1 rounded tabular-nums';
-          stamp.textContent = formatTime(t).slice(0, 5);
-          cell.appendChild(img);
-          cell.appendChild(stamp);
-          el.timelineFilmstrip.appendChild(cell);
+          const dur = state.duration;
+          const aspect = (probe.videoWidth || 16) / (probe.videoHeight || 9);
+          const th = 96;
+          const tw = Math.max(54, Math.min(180, Math.round(th * aspect)));
+          thumbCanvas.width = tw;
+          thumbCanvas.height = th;
+
+          const maxSeek = dur < 0.05 ? 0 : Math.max(0, dur - 0.05);
+          for (let i = 0; i < count; i++) {
+            if (jobId !== state.filmstripJobId) return;
+            const t = dur < 0.05 ? 0 : Math.min(maxSeek, (i / Math.max(1, count - 1)) * dur);
+            await seekVideoElement(probe, t);
+            if (jobId !== state.filmstripJobId) return;
+            thumbCtx.drawImage(probe, 0, 0, tw, th);
+
+            const cell = document.createElement('div');
+            cell.className = 'relative flex-1 h-full border-r border-slate-900/80 last:border-r-0 overflow-hidden';
+            const img = document.createElement('img');
+            img.src = thumbCanvas.toDataURL('image/jpeg', 0.68);
+            img.alt = `影格 ${formatTime(t)}`;
+            img.className = 'w-full h-full object-cover';
+            const stamp = document.createElement('span');
+            stamp.className = 'hidden sm:block absolute bottom-3.5 left-1 text-[9px] font-medium text-slate-200/90 bg-slate-950/65 px-1 rounded tabular-nums';
+            stamp.textContent = formatTime(t).slice(0, 5);
+            cell.appendChild(img);
+            cell.appendChild(stamp);
+            el.timelineFilmstrip.appendChild(cell);
+          }
+        } finally {
+          probe.onloadeddata = null;
+          probe.onerror = null;
+          probe.src = '';
+          probe.load();
         }
-        probe.src = '';
       }
 
       function loadDemoScene() {
         stopPlayback();
+        if (state.currentVideoUrl) {
+          URL.revokeObjectURL(state.currentVideoUrl);
+          state.currentVideoUrl = null;
+        }
+        el.video.onerror = null;
+        el.video.removeAttribute('src');
+        el.video.load();
+
         state.mode = 'demo';
         state.fileName = '示範影片：辦公室與訪客場景';
         state.videoWidth = 960;
@@ -1439,6 +1496,7 @@
         state.currentTime = 0;
         state.hasScannedVideo = true;
         state.selectedMaskId = null;
+        state.hasUserEdits = false;
 
         syncCanvasDimensions();
 
@@ -1540,6 +1598,18 @@
           populateExportResolutionOptions();
           updateExportSpecUI();
           generateTimelineFilmstrip(url);
+
+          const renderInitialFrame = () => {
+            if (state.currentVideoUrl !== url || state.activeJob === 'scan') return;
+            renderFrame();
+            triggerLiveFaceDetection();
+          };
+          if (el.video.readyState >= 2) {
+            renderInitialFrame();
+          } else {
+            el.video.addEventListener('loadeddata', renderInitialFrame, { once: true });
+          }
+
           showToast(`已載入「${file.name}」（本機端，未上傳）`, 'success');
         };
 
@@ -1594,7 +1664,7 @@
       function getInterpolatedFaceTrackBox(track, t) {
         const s = track.samples;
         if (!s || s.length === 0) return null;
-        // Max gap tolerance: 0.45s so faces stay covered briefly if detector blinks
+        // Max gap tolerance: 0.60s so faces stay covered briefly if detector blinks
         const maxGap = 0.60;
         if (t < s[0].t - 0.15 || t > s[s.length - 1].t + 0.15) return null;
         if (t <= s[0].t) return s[0];
@@ -1609,7 +1679,8 @@
               if (b.t - t <= 0.18) return b;
               return null;
             }
-            const ratio = (t - a.t) / (b.t - a.t);
+            const span = b.t - a.t;
+            const ratio = span > 0 ? (t - a.t) / span : 0;
             return {
               x: a.x + (b.x - a.x) * ratio,
               y: a.y + (b.y - a.y) * ratio,
@@ -1652,26 +1723,30 @@
               });
             }
           } else if (state.liveFaces.length > 0) {
-            state.liveFaces.forEach((f, idx) => {
-              const box = expandBox(f, state.facePadding);
-              let isCleared = false;
-              if (state.liveKeepClearBox) {
+            const expandedBoxes = state.liveFaces.map(f => expandBox(f, state.facePadding));
+            let clearedIdx = -1;
+            if (state.liveKeepClearBox) {
+              const k = state.liveKeepClearBox;
+              const kcx = k.x + k.w * 0.5;
+              const kcy = k.y + k.h * 0.5;
+              let bestDist = Infinity;
+              expandedBoxes.forEach((box, idx) => {
                 const cx = box.x + box.w * 0.5;
                 const cy = box.y + box.h * 0.5;
-                const k = state.liveKeepClearBox;
-                const kcx = k.x + k.w * 0.5;
-                const kcy = k.y + k.h * 0.5;
-                if (Math.hypot(cx - kcx, cy - kcy) < Math.max(box.w, box.h, k.w, k.h) * 0.9) {
-                  isCleared = true;
-                  state.liveKeepClearBox = { ...box }; // smoothly follow in live mode
+                const dist = Math.hypot(cx - kcx, cy - kcy);
+                if (dist < Math.max(box.w, box.h, k.w, k.h) * 0.9 && dist < bestDist) {
+                  bestDist = dist;
+                  clearedIdx = idx;
                 }
-              }
+              });
+            }
+            expandedBoxes.forEach((box, idx) => {
               regions.push({
                 kind: 'face',
                 id: `live-${idx}`,
                 label: `人臉 #${idx + 1}`,
                 shape: 'ellipse',
-                enabled: !isCleared,
+                enabled: idx !== clearedIdx,
                 ...box
               });
             });
@@ -1732,10 +1807,14 @@
       // 8. Core Canvas Rendering (Blur / Pixelate / Solid)
       // ============================================================
       function applyMaskRegion(targetCtx, sourceCanvas, reg) {
-        const x = clamp(Math.floor(reg.x), 0, state.videoWidth);
-        const y = clamp(Math.floor(reg.y), 0, state.videoHeight);
-        const w = clamp(Math.ceil(reg.w), 1, state.videoWidth - x);
-        const h = clamp(Math.ceil(reg.h), 1, state.videoHeight - y);
+        const x1 = clamp(Math.floor(reg.x), 0, state.videoWidth);
+        const y1 = clamp(Math.floor(reg.y), 0, state.videoHeight);
+        const x2 = clamp(Math.ceil(reg.x + reg.w), 0, state.videoWidth);
+        const y2 = clamp(Math.ceil(reg.y + reg.h), 0, state.videoHeight);
+        const x = x1;
+        const y = y1;
+        const w = x2 - x1;
+        const h = y2 - y1;
         if (w <= 1 || h <= 1) return;
 
         targetCtx.save();
@@ -1754,8 +1833,10 @@
           const blockSize = Math.max(4, Math.round(state.intensity * 0.85));
           const sw = Math.max(1, Math.ceil(w / blockSize));
           const sh = Math.max(1, Math.ceil(h / blockSize));
-          workCanvas.width = sw;
-          workCanvas.height = sh;
+          if (sw > workCanvas.width || sh > workCanvas.height) {
+            workCanvas.width = Math.max(workCanvas.width, sw);
+            workCanvas.height = Math.max(workCanvas.height, sh);
+          }
           workCtx.imageSmoothingEnabled = true;
           workCtx.drawImage(sourceCanvas, x, y, w, h, 0, 0, sw, sh);
           targetCtx.imageSmoothingEnabled = false;
@@ -1766,8 +1847,10 @@
           const factor = Math.max(4, Math.round(state.intensity * 0.65));
           const sw = Math.max(2, Math.ceil(w / factor));
           const sh = Math.max(2, Math.ceil(h / factor));
-          workCanvas.width = sw;
-          workCanvas.height = sh;
+          if (sw > workCanvas.width || sh > workCanvas.height) {
+            workCanvas.width = Math.max(workCanvas.width, sw);
+            workCanvas.height = Math.max(workCanvas.height, sh);
+          }
           workCtx.imageSmoothingEnabled = true;
           workCtx.imageSmoothingQuality = 'high';
           workCtx.drawImage(sourceCanvas, x, y, w, h, 0, 0, sw, sh);
@@ -1995,6 +2078,26 @@
           const detections = await detectFacesOnCanvas(rawCanvas, !state.isPlaying);
           if (state.activeJob) return;
           state.liveFaces = detections;
+          if (state.liveKeepClearBox && detections.length > 0) {
+            const k = state.liveKeepClearBox;
+            const kcx = k.x + k.w * 0.5;
+            const kcy = k.y + k.h * 0.5;
+            let bestBox = null;
+            let bestDist = Infinity;
+            for (const f of detections) {
+              const box = expandBox(f, state.facePadding);
+              const cx = box.x + box.w * 0.5;
+              const cy = box.y + box.h * 0.5;
+              const dist = Math.hypot(cx - kcx, cy - kcy);
+              if (dist < Math.max(box.w, box.h, k.w, k.h) * 0.9 && dist < bestDist) {
+                bestDist = dist;
+                bestBox = box;
+              }
+            }
+            if (bestBox) {
+              state.liveKeepClearBox = { ...bestBox };
+            }
+          }
           if (!state.isPlaying) renderFrame();
         } catch (error) {
           console.warn('Live detection failed', error);
@@ -2059,7 +2162,7 @@
       }
 
       function updatePlayPauseUI() {
-        el.playPauseIcon.setAttribute('data-lucide', state.isPlaying ? 'pause' : 'play');
+        el.btnPlayPause.innerHTML = `<i data-lucide="${state.isPlaying ? 'pause' : 'play'}" class="w-5 h-5 fill-current"></i>`;
         lucide.createIcons();
       }
 
@@ -2093,14 +2196,8 @@
         const tracks = [];
         let nextTrackIdx = 1;
 
-        const seekVideoAsync = (time) => new Promise((resolve) => {
-          const onSeeked = () => {
-            el.video.removeEventListener('seeked', onSeeked);
-            resolve();
-          };
-          el.video.addEventListener('seeked', onSeeked, { once: true });
-          el.video.currentTime = clamp(time, 0, Math.max(0, state.duration - 0.01));
-        });
+        const seekVideoAsync = (time) =>
+          seekVideoElement(el.video, clamp(time, 0, Math.max(0, state.duration - 0.01)));
 
         try {
           // Include the final frame even when the clip length is not a multiple of stepSec.
@@ -2206,10 +2303,12 @@
               cleaned.length > 0 ? 'success' : 'warn'
             );
           } else {
+            seekTo(state.currentTime);
             showToast('已取消人臉掃描', 'info');
           }
         } catch (error) {
           console.error(error);
+          seekTo(state.currentTime);
           showToast('掃描失敗，請重新掃描或改用手動遮蔽。', 'error');
         } finally {
           state.activeJob = null;
@@ -2278,10 +2377,34 @@
           exportVideo.playsInline = true;
           exportVideo.muted = !state.keepAudio;
           exportVideo.crossOrigin = 'anonymous';
-          await new Promise((res) => {
-            exportVideo.onloadeddata = () => res();
-            exportVideo.onerror = () => res();
-          });
+          try {
+            await new Promise((resolve, reject) => {
+              const cleanup = () => {
+                exportVideo.removeEventListener('loadeddata', onLoaded);
+                exportVideo.removeEventListener('error', onErr);
+              };
+              const onLoaded = () => {
+                cleanup();
+                resolve();
+              };
+              const onErr = () => {
+                cleanup();
+                reject(new Error('Failed to load export source video'));
+              };
+              exportVideo.addEventListener('loadeddata', onLoaded, { once: true });
+              exportVideo.addEventListener('error', onErr, { once: true });
+            });
+          } catch (err) {
+            console.error('Export video load error:', err);
+            canvasStream.getTracks().forEach(track => track.stop());
+            exportVideo.src = '';
+            exportVideo.load();
+            exportVideo = null;
+            state.activeJob = null;
+            hideOverlay();
+            showToast('匯出時無法載入來源影片，請重新匯入影片後再試。', 'error');
+            return;
+          }
 
           if (state.keepAudio) {
             try {
@@ -2293,6 +2416,7 @@
               srcNode.connect(dest); // Routed silently to recorder ONLY (not speakers!)
               dest.stream.getAudioTracks().forEach(t => tracks.push(t));
             } catch (err) {
+              exportVideo.muted = true;
               console.warn('Silent audio capture unavailable, exporting video only:', err);
             }
           }
@@ -2304,6 +2428,9 @@
           : { videoBitsPerSecond: spec.bitrate };
         const chunks = [];
         let recorder;
+        let exportFailed = false;
+        let onVideoEnded = null;
+        let onVideoError = null;
 
         const collectChunk = (e) => {
           if (e.data && e.data.size > 0) chunks.push(e.data);
@@ -2312,8 +2439,11 @@
         const cleanupExportResources = () => {
           combinedStream.getTracks().forEach(track => track.stop());
           if (exportVideo) {
+            if (onVideoEnded) exportVideo.removeEventListener('ended', onVideoEnded);
+            if (onVideoError) exportVideo.removeEventListener('error', onVideoError);
             exportVideo.pause();
-            exportVideo.src = '';
+            exportVideo.removeAttribute('src');
+            exportVideo.load();
             exportVideo = null;
           }
           if (exportAudioCtx) {
@@ -2322,7 +2452,22 @@
           }
         };
 
+        const failExport = (msg = '匯出過程中發生錯誤，請降低解析度或更換瀏覽器後重試。') => {
+          if (exportFailed) return;
+          exportFailed = true;
+          state.cancelRequested = true;
+          if (recorder && recorder.state !== 'inactive') {
+            recorder.onstop = null;
+            try { recorder.stop(); } catch (_) {}
+          }
+          cleanupExportResources();
+          state.activeJob = null;
+          hideOverlay();
+          showToast(msg, 'error');
+        };
+
         const finishExport = () => {
+          if (exportFailed) return;
           cleanupExportResources();
           state.activeJob = null;
           hideOverlay();
@@ -2354,6 +2499,10 @@
           recorder = new MediaRecorder(combinedStream, options);
           recorder.ondataavailable = collectChunk;
           recorder.onstop = finishExport;
+          recorder.onerror = (ev) => {
+            console.error('MediaRecorder error:', ev);
+            failExport('影片編碼過程中發生錯誤，請降低解析度或更換瀏覽器後重試。');
+          };
           recorder.start(250);
         } catch (error) {
           cleanupExportResources();
@@ -2366,8 +2515,9 @@
 
         if (state.mode === 'demo' || !exportVideo) {
           const stepExport = () => {
+            if (exportFailed) return;
             if (state.cancelRequested) {
-              recorder.stop();
+              if (recorder.state !== 'inactive') recorder.stop();
               return;
             }
             const elapsed = (performance.now() - startPerf) / 1000;
@@ -2379,34 +2529,32 @@
             updateOverlay(pct, `${formatTime(exportT)} / ${formatTime(state.duration)}`);
 
             if (elapsed >= state.duration) {
-              recorder.stop();
+              if (recorder.state !== 'inactive') recorder.stop();
               return;
             }
             requestAnimationFrame(stepExport);
           };
           requestAnimationFrame(stepExport);
         } else {
-          const onVideoEnded = () => {
-            exportVideo.removeEventListener('ended', onVideoEnded);
+          onVideoEnded = () => {
+            if (exportVideo) exportVideo.removeEventListener('ended', onVideoEnded);
             if (recorder.state !== 'inactive') recorder.stop();
           };
+          onVideoError = () => {
+            failExport('匯出時來源影片解碼失敗，請確認影片格式後重試。');
+          };
           exportVideo.addEventListener('ended', onVideoEnded);
+          exportVideo.addEventListener('error', onVideoError, { once: true });
           exportVideo.currentTime = 0;
           try {
             await exportVideo.play();
           } catch (error) {
-            state.cancelRequested = true;
-            recorder.onstop = () => {
-              cleanupExportResources();
-              state.activeJob = null;
-              hideOverlay();
-              showToast('匯出時無法播放來源影片，請確認影片格式或瀏覽器播放權限。', 'error');
-            };
-            recorder.stop();
+            failExport('匯出時無法播放來源影片，請確認影片格式或瀏覽器播放權限。');
             return;
           }
 
           const stepVideoExport = () => {
+            if (exportFailed) return;
             if (state.cancelRequested) {
               if (exportVideo) {
                 exportVideo.pause();
@@ -2454,8 +2602,9 @@
         const rect = el.canvas.getBoundingClientRect();
         const scaleX = state.videoWidth / rect.width;
         const scaleY = state.videoHeight / rect.height;
-        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
-        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+        const touch = evt.touches?.[0] || evt.changedTouches?.[0];
+        const clientX = touch ? touch.clientX : evt.clientX;
+        const clientY = touch ? touch.clientY : evt.clientY;
         return {
           x: clamp((clientX - rect.left) * scaleX, 0, state.videoWidth),
           y: clamp((clientY - rect.top) * scaleY, 0, state.videoHeight)
@@ -2472,6 +2621,7 @@
       }
 
       function updateMaskBoxAtCurrentTime(mask, newBox) {
+        state.hasUserEdits = true;
         // Update existing keyframe near currentTime (within 0.25s) or update single keyframe
         const kfs = mask.keyframes;
         if (kfs.length === 1) {
@@ -2716,6 +2866,7 @@
 
         state.manualMasks.push(mask);
         state.selectedMaskId = id;
+        state.hasUserEdits = true;
         switchTab('manual');
         renderManualMasksUI();
         renderTimelineBars();
@@ -2729,6 +2880,7 @@
       function switchTab(tabName) {
         el.tabBtns.forEach(btn => {
           const active = btn.dataset.tab === tabName;
+          btn.setAttribute('aria-selected', String(active));
           btn.classList.toggle('border-emerald-400', active);
           btn.classList.toggle('text-emerald-300', active);
           btn.classList.toggle('border-transparent', !active);
@@ -2862,7 +3014,7 @@
           left.className = 'min-w-0 flex-1';
           const nameEl = document.createElement('div');
           nameEl.className = 'text-xs font-semibold text-slate-100 truncate';
-          nameEl.textContent = m.label;
+          nameEl.textContent = m.label || '未命名遮蔽';
           const metaEl = document.createElement('div');
           metaEl.className = 'text-[11px] text-slate-400 tabular-nums';
           metaEl.textContent = `${formatTime(m.startTime)} – ${formatTime(m.endTime)} · ${m.keyframes.length} 關鍵影格`;
@@ -2878,6 +3030,7 @@
           toggleBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             m.enabled = !m.enabled;
+            state.hasUserEdits = true;
             renderManualMasksUI();
             renderFrame();
           });
@@ -2900,7 +3053,9 @@
           return;
         }
         el.selectedMaskInspector.classList.remove('hidden');
-        el.inputMaskLabel.value = sel.label;
+        if (document.activeElement !== el.inputMaskLabel) {
+          el.inputMaskLabel.value = sel.label;
+        }
         el.selectMaskShape.value = sel.shape;
         el.inputMaskStart.value = sel.startTime.toFixed(1);
         el.inputMaskEnd.value = sel.endTime.toFixed(1);
@@ -2925,6 +3080,7 @@
             delBtn.textContent = '×';
             delBtn.addEventListener('click', () => {
               sel.keyframes.splice(idx, 1);
+              state.hasUserEdits = true;
               renderManualMasksUI();
               renderTimelineBars();
               renderFrame();
@@ -3024,6 +3180,7 @@
       el.canvas.addEventListener('touchstart', onCanvasPointerDown, { passive: false });
       window.addEventListener('touchmove', onCanvasPointerMove, { passive: false });
       window.addEventListener('touchend', onCanvasPointerUp);
+      window.addEventListener('touchcancel', onCanvasPointerUp);
 
       function setPickSubjectMode(active) {
         state.pickSubjectMode = active;
@@ -3067,6 +3224,7 @@
           if (isLeadSegment) keptCount++;
         }
 
+        state.hasUserEdits = true;
         renderFaceTracksUI();
         renderFrame();
         showToast(`已自動保留 ${keptCount} 段前景主角軌道清晰（含轉場切鏡），其餘 ${Math.max(0, state.faceTracks.length - keptCount)} 位路人全部模糊！`, 'success');
@@ -3092,9 +3250,10 @@
         state.autoProtectLead = false;
         el.toggleAutoProtectLead.checked = false;
         state.faceTracks.forEach(tr => { tr.enabled = true; });
+        state.hasUserEdits = true;
         renderFaceTracksUI();
         renderFrame();
-        showToast(`已將全部 ${state.faceTracks.length} 條人臉軌道設為模糊，可再點「點選主角保留」只解放主角。`, 'success');
+        showToast(`已將全部 ${state.faceTracks.length} 條人臉軌道設為模糊，可再點「點選主角保留」只保留主角清晰。`, 'success');
       });
       el.btnKeepMainOnly.addEventListener('click', keepMainSubjectOnly);
       el.toggleCrowdTileScan.addEventListener('change', (e) => {
@@ -3136,6 +3295,7 @@
       el.btnCompareOriginal.addEventListener('touchstart', startCompare, { passive: true });
       window.addEventListener('mouseup', endCompare);
       window.addEventListener('touchend', endCompare);
+      window.addEventListener('touchcancel', endCompare);
 
       // Transport controls
       el.btnPlayPause.addEventListener('click', () => {
@@ -3153,7 +3313,8 @@
       el.btnMute.addEventListener('click', () => {
         state.isMuted = !state.isMuted;
         el.video.muted = state.isMuted;
-        el.muteIcon.setAttribute('data-lucide', state.isMuted ? 'volume-x' : 'volume-2');
+        el.btnMute.setAttribute('aria-pressed', String(state.isMuted));
+        el.btnMute.innerHTML = `<i data-lucide="${state.isMuted ? 'volume-x' : 'volume-2'}" class="w-4 h-4"></i>`;
         lucide.createIcons();
       });
       el.playbackSpeed.addEventListener('change', (e) => {
@@ -3165,7 +3326,9 @@
       let scrubbing = false;
       const seekFromTimelineEvent = (e) => {
         const rect = el.timelineBar.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const touch = e.touches?.[0] || e.changedTouches?.[0];
+        const clientX = touch ? touch.clientX : e.clientX;
+        if (clientX == null || rect.width <= 0) return;
         const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
         seekTo(ratio * state.duration);
       };
@@ -3177,6 +3340,22 @@
         if (scrubbing) seekFromTimelineEvent(e);
       });
       window.addEventListener('mouseup', () => {
+        scrubbing = false;
+      });
+      el.timelineBar.addEventListener('touchstart', (e) => {
+        scrubbing = true;
+        e.preventDefault();
+        seekFromTimelineEvent(e);
+      }, { passive: false });
+      window.addEventListener('touchmove', (e) => {
+        if (!scrubbing) return;
+        e.preventDefault();
+        seekFromTimelineEvent(e);
+      }, { passive: false });
+      window.addEventListener('touchend', () => {
+        scrubbing = false;
+      });
+      window.addEventListener('touchcancel', () => {
         scrubbing = false;
       });
 
@@ -3209,6 +3388,7 @@
         if (!state.selectedMaskId) return;
         state.manualMasks = state.manualMasks.filter(m => m.id !== state.selectedMaskId);
         state.selectedMaskId = state.manualMasks[0]?.id || null;
+        state.hasUserEdits = true;
         renderManualMasksUI();
         renderTimelineBars();
         renderFrame();
@@ -3217,15 +3397,30 @@
       el.inputMaskLabel.addEventListener('input', (e) => {
         const sel = state.manualMasks.find(m => m.id === state.selectedMaskId);
         if (!sel) return;
-        sel.label = e.target.value || '未命名遮蔽';
+        sel.label = e.target.value;
+        state.hasUserEdits = true;
         renderManualMasksUI();
         renderFrame();
       });
+
+      const commitMaskLabel = (e) => {
+        const sel = state.manualMasks.find(m => m.id === state.selectedMaskId);
+        if (!sel) return;
+        const trimmed = e.target.value.trim();
+        sel.label = trimmed || '未命名遮蔽';
+        el.inputMaskLabel.value = sel.label;
+        state.hasUserEdits = true;
+        renderManualMasksUI();
+        renderFrame();
+      };
+      el.inputMaskLabel.addEventListener('blur', commitMaskLabel);
+      el.inputMaskLabel.addEventListener('change', commitMaskLabel);
 
       el.selectMaskShape.addEventListener('change', (e) => {
         const sel = state.manualMasks.find(m => m.id === state.selectedMaskId);
         if (!sel) return;
         sel.shape = e.target.value;
+        state.hasUserEdits = true;
         renderFrame();
       });
 
@@ -3233,6 +3428,7 @@
         const sel = state.manualMasks.find(m => m.id === state.selectedMaskId);
         if (!sel) return;
         sel.startTime = clamp(Number(e.target.value) || 0, 0, sel.endTime);
+        state.hasUserEdits = true;
         renderManualMasksUI();
         renderTimelineBars();
         renderFrame();
@@ -3241,7 +3437,10 @@
       el.inputMaskEnd.addEventListener('change', (e) => {
         const sel = state.manualMasks.find(m => m.id === state.selectedMaskId);
         if (!sel) return;
-        sel.endTime = clamp(Number(e.target.value) || state.duration, sel.startTime, state.duration);
+        const parsed = e.target.value === '' ? NaN : Number(e.target.value);
+        const val = Number.isFinite(parsed) ? parsed : state.duration;
+        sel.endTime = clamp(val, sel.startTime, state.duration);
+        state.hasUserEdits = true;
         renderManualMasksUI();
         renderTimelineBars();
         renderFrame();
@@ -3251,6 +3450,7 @@
         const sel = state.manualMasks.find(m => m.id === state.selectedMaskId);
         if (!sel) return;
         sel.startTime = Math.min(Number(state.currentTime.toFixed(1)), sel.endTime);
+        state.hasUserEdits = true;
         renderManualMasksUI();
         renderTimelineBars();
         renderFrame();
@@ -3260,6 +3460,7 @@
         const sel = state.manualMasks.find(m => m.id === state.selectedMaskId);
         if (!sel) return;
         sel.endTime = Math.max(Number(state.currentTime.toFixed(1)), sel.startTime);
+        state.hasUserEdits = true;
         renderManualMasksUI();
         renderTimelineBars();
         renderFrame();
@@ -3277,6 +3478,7 @@
           sel.keyframes.push({ t, x: box.x, y: box.y, w: box.w, h: box.h });
           sel.keyframes.sort((a, b) => a.t - b.t);
         }
+        state.hasUserEdits = true;
         renderManualMasksUI();
         showToast(`已於 ${formatTime(t)} 記錄關鍵影格位置`, 'success');
       });
@@ -3307,16 +3509,31 @@
         renderFrame();
       });
 
+      function updateSolidColorSwatchUI() {
+        const current = state.solidColor.toLowerCase();
+        el.solidColorBtns.forEach(b => {
+          const swatch = b.dataset.solidColor.toLowerCase();
+          const active = swatch === current;
+          b.classList.toggle('border-2', active);
+          b.classList.toggle('border-emerald-400', active);
+          b.classList.toggle('border', !active);
+          const inactiveBorder = swatch === '#f8fafc' ? 'border-slate-400' : 'border-slate-600';
+          b.classList.toggle(inactiveBorder, !active);
+        });
+      }
+
       el.solidColorBtns.forEach(btn => {
         btn.addEventListener('click', () => {
           state.solidColor = btn.dataset.solidColor;
           el.inputSolidColor.value = state.solidColor;
+          updateSolidColorSwatchUI();
           renderFrame();
         });
       });
 
       el.inputSolidColor.addEventListener('input', (e) => {
         state.solidColor = e.target.value;
+        updateSolidColorSwatchUI();
         renderFrame();
       });
 
@@ -3345,8 +3562,10 @@
       // Keyboard shortcuts
       window.addEventListener('keydown', (e) => {
         if (state.activeJob) return;
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+        const active = document.activeElement;
+        if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.isContentEditable)) return;
         if (e.code === 'Space') {
+          if (active && ['BUTTON', 'A'].includes(active.tagName)) return;
           e.preventDefault();
           if (state.isPlaying) stopPlayback();
           else startPlayback();
@@ -3358,9 +3577,29 @@
           e.preventDefault();
           stopPlayback();
           seekTo(state.currentTime + 0.1);
-        } else if ((e.code === 'Delete' || e.code === 'Backspace') && state.selectedMaskId) {
+        } else if ((e.code === 'Delete' || e.code === 'Backspace') && state.selectedMaskId && !el.tabPanelManual.classList.contains('hidden')) {
           e.preventDefault();
           el.btnDeleteSelectedMask.click();
+          showToast('已刪除選取的遮蔽框', 'info');
+        }
+      });
+
+      // Cleanup object URLs & warn before leaving unsaved work
+      window.addEventListener('pagehide', () => {
+        if (state.currentVideoUrl) {
+          URL.revokeObjectURL(state.currentVideoUrl);
+          state.currentVideoUrl = null;
+        }
+        if (state.lastExportUrl) {
+          URL.revokeObjectURL(state.lastExportUrl);
+          state.lastExportUrl = null;
+        }
+      });
+
+      window.addEventListener('beforeunload', (e) => {
+        if (state.activeJob || state.mode === 'video' || state.hasUserEdits) {
+          e.preventDefault();
+          e.returnValue = '';
         }
       });
 

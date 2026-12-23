@@ -44,7 +44,25 @@
     input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
     input[type="range"].accent-emerald::-webkit-slider-thumb { background: #10B981; }
     input[type="range"].accent-amber::-webkit-slider-thumb { background: #F59E0B; }
-    input[type="range"].accent-purple::-webkit-slider-thumb { background: #A855F7; }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #272E3F;
+      border: none;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      background: #3B82F6;
+      border: 2px solid #F1F5F9;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-moz-range-thumb:hover { transform: scale(1.15); }
+    input[type="range"].accent-emerald::-moz-range-thumb { background: #10B981; }
+    input[type="range"].accent-amber::-moz-range-thumb { background: #F59E0B; }
+    #timelineArea { touch-action: none; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #0B0D12; }
     ::-webkit-scrollbar-thumb { background: #272E3F; border-radius: 9999px; }
@@ -104,21 +122,21 @@
           <span>載入 3 段範例</span>
         </button>
 
-        <button id="btnSnapshot" type="button"
+        <button id="btnSnapshot" type="button" aria-label="截圖"
           class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           title="擷取目前預覽畫面為 PNG 圖片">
           <i data-lucide="camera" class="w-4 h-4 text-sky-400"></i>
           <span class="hidden sm:inline">截圖</span>
         </button>
 
-        <button id="btnSwapClips" type="button"
+        <button id="btnSwapClips" type="button" aria-label="交換順序"
           class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           title="反轉或交換片段順序">
           <i data-lucide="arrow-left-right" class="w-4 h-4 text-blue-400"></i>
           <span class="hidden sm:inline">交換順序</span>
         </button>
 
-        <button id="btnResetAll" type="button"
+        <button id="btnResetAll" type="button" aria-label="重置"
           class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-300 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           title="清除所有片段、字幕與配樂">
           <i data-lucide="rotate-ccw" class="w-4 h-4 text-slate-400"></i>
@@ -155,8 +173,8 @@
         </div>
 
         <!-- Multi-File Drop Zone -->
-        <div id="multiDropZone"
-          class="rounded-xl border border-dashed border-studio-border bg-studio-bg/60 px-3 py-3 text-center transition hover:border-blue-500/70 cursor-pointer">
+        <div id="multiDropZone" role="button" tabindex="0" aria-label="拖曳影片至此處或點擊新增影片"
+          class="rounded-xl border border-dashed border-studio-border bg-studio-bg/60 px-3 py-3 text-center transition hover:border-blue-500/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
           <p class="text-xs text-slate-300 font-medium">拖曳任意數量影片至此處，或點擊「新增影片」一次多選</p>
           <p class="text-[11px] text-slate-500 mt-0.5">支援 MP4 / WebM / MOV · 點擊下方卡片即可編輯該片段</p>
         </div>
@@ -171,25 +189,25 @@
       <section class="bg-studio-panel border border-studio-border rounded-xl p-3.5 flex-1 flex flex-col">
         <div class="grid grid-cols-4 gap-1 p-1 rounded-lg bg-studio-bg border border-studio-border mb-4" role="tablist">
           <button id="tabClip" type="button" role="tab" aria-selected="true"
-            class="py-2 px-1 rounded-md text-xs font-semibold transition cursor-pointer bg-blue-600 text-white">
+            class="py-2 px-1 rounded-md text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 bg-blue-600 text-white">
             片段剪輯
           </button>
           <button id="tabText" type="button" role="tab" aria-selected="false"
-            class="py-2 px-1 rounded-md text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200">
+            class="py-2 px-1 rounded-md text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-slate-400 hover:text-slate-200">
             文字字幕
           </button>
           <button id="tabAudio" type="button" role="tab" aria-selected="false"
-            class="py-2 px-1 rounded-md text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200">
+            class="py-2 px-1 rounded-md text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-slate-400 hover:text-slate-200">
             背景配樂
           </button>
           <button id="tabMerge" type="button" role="tab" aria-selected="false"
-            class="py-2 px-1 rounded-md text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200">
+            class="py-2 px-1 rounded-md text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 text-slate-400 hover:text-slate-200">
             合併匯出
           </button>
         </div>
 
         <!-- TAB 1: Selected Clip Inspector -->
-        <div id="panelClipInspector" class="space-y-3.5">
+        <div id="panelClipInspector" role="tabpanel" aria-labelledby="tabClip" class="space-y-3.5">
           <div id="clipEmptyNotice" class="rounded-lg bg-studio-card/60 border border-studio-border p-4 text-center">
             <i data-lucide="upload" class="w-6 h-6 text-slate-500 mx-auto mb-2"></i>
             <p class="text-xs text-slate-300 font-medium mb-1">尚未選取任何影片片段</p>
@@ -223,7 +241,7 @@
                   <label for="sliderStart">起點 (In)</label>
                   <span id="valStart" class="font-mono text-slate-200 tabular-nums">00:00.0</span>
                 </div>
-                <input id="sliderStart" type="range" min="0" max="10" step="0.05" value="0" class="w-full">
+                <input id="sliderStart" type="range" min="0" max="10" step="0.01" value="0" class="w-full">
               </div>
 
               <div class="space-y-1">
@@ -231,7 +249,7 @@
                   <label for="sliderEnd">終點 (Out)</label>
                   <span id="valEnd" class="font-mono text-slate-200 tabular-nums">00:10.0</span>
                 </div>
-                <input id="sliderEnd" type="range" min="0" max="10" step="0.05" value="10" class="w-full">
+                <input id="sliderEnd" type="range" min="0" max="10" step="0.01" value="10" class="w-full">
               </div>
 
               <div class="flex items-center gap-2 pt-0.5">
@@ -256,7 +274,7 @@
                   </label>
                   <div class="flex items-center gap-2">
                     <span id="valVolume" class="text-[11px] font-mono text-slate-200 tabular-nums">100%</span>
-                    <button id="btnMuteClip" type="button"
+                    <button id="btnMuteClip" type="button" aria-label="靜音切換"
                       class="p-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-slate-300 cursor-pointer"
                       title="靜音切換">
                       <i data-lucide="volume-x" class="w-3.5 h-3.5"></i>
@@ -362,7 +380,7 @@
         </div>
 
         <!-- TAB 2: Text / Subtitle Overlays -->
-        <div id="panelTextOverlays" class="hidden space-y-3.5">
+        <div id="panelTextOverlays" role="tabpanel" aria-labelledby="tabText" class="hidden space-y-3.5">
           <div class="bg-studio-card/50 border border-studio-border rounded-lg p-3 space-y-2.5">
             <span class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
               <i data-lucide="type" class="w-3.5 h-3.5 text-purple-400"></i>
@@ -433,7 +451,7 @@
         </div>
 
         <!-- TAB 3: Background Music (BGM) -->
-        <div id="panelAudioBgm" class="hidden space-y-3.5">
+        <div id="panelAudioBgm" role="tabpanel" aria-labelledby="tabAudio" class="hidden space-y-3.5">
           <div class="bg-studio-card/50 border border-studio-border rounded-lg p-3 space-y-3">
             <div class="flex items-center justify-between">
               <span class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
@@ -479,7 +497,7 @@
         </div>
 
         <!-- TAB 4: Merge Mode, Transitions & Export Settings -->
-        <div id="panelMergeSettings" class="hidden space-y-3.5">
+        <div id="panelMergeSettings" role="tabpanel" aria-labelledby="tabMerge" class="hidden space-y-3.5">
           <div class="bg-studio-card/50 border border-studio-border rounded-lg p-3 space-y-2.5">
             <span class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
               <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-amber-400"></i>
@@ -487,27 +505,27 @@
             </span>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2" id="mergeModeGroup">
               <button type="button" data-mode="concat"
-                class="merge-mode-btn flex flex-col items-center gap-1 p-2 rounded-lg border border-blue-500 bg-blue-600/15 text-blue-300 text-xs font-medium cursor-pointer transition">
+                class="merge-mode-btn flex flex-col items-center gap-1 p-2 rounded-lg border border-blue-500 bg-blue-600/15 text-blue-300 text-xs font-medium cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                 <i data-lucide="arrow-right-to-line" class="w-4 h-4"></i>
                 <span>前後串接 (N 部)</span>
               </button>
               <button type="button" data-mode="sideBySide"
-                class="merge-mode-btn flex flex-col items-center gap-1 p-2 rounded-lg border border-studio-border bg-studio-bg text-slate-300 hover:bg-studio-hover text-xs font-medium cursor-pointer transition">
+                class="merge-mode-btn flex flex-col items-center gap-1 p-2 rounded-lg border border-studio-border bg-studio-bg text-slate-300 hover:bg-studio-hover text-xs font-medium cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                 <i data-lucide="columns-2" class="w-4 h-4"></i>
                 <span>左右並排 (前 2 部)</span>
               </button>
               <button type="button" data-mode="topBottom"
-                class="merge-mode-btn flex flex-col items-center gap-1 p-2 rounded-lg border border-studio-border bg-studio-bg text-slate-300 hover:bg-studio-hover text-xs font-medium cursor-pointer transition">
+                class="merge-mode-btn flex flex-col items-center gap-1 p-2 rounded-lg border border-studio-border bg-studio-bg text-slate-300 hover:bg-studio-hover text-xs font-medium cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                 <i data-lucide="rows-2" class="w-4 h-4"></i>
                 <span>上下分割 (前 2 部)</span>
               </button>
               <button type="button" data-mode="pip"
-                class="merge-mode-btn flex flex-col items-center gap-1 p-2 rounded-lg border border-studio-border bg-studio-bg text-slate-300 hover:bg-studio-hover text-xs font-medium cursor-pointer transition">
+                class="merge-mode-btn flex flex-col items-center gap-1 p-2 rounded-lg border border-studio-border bg-studio-bg text-slate-300 hover:bg-studio-hover text-xs font-medium cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                 <i data-lucide="picture-in-picture-2" class="w-4 h-4"></i>
                 <span>子母畫面 (1+2)</span>
               </button>
               <button type="button" data-mode="grid"
-                class="merge-mode-btn col-span-2 flex items-center justify-center gap-2 p-2 rounded-lg border border-studio-border bg-studio-bg text-slate-300 hover:bg-studio-hover text-xs font-medium cursor-pointer transition">
+                class="merge-mode-btn col-span-2 flex items-center justify-center gap-2 p-2 rounded-lg border border-studio-border bg-studio-bg text-slate-300 hover:bg-studio-hover text-xs font-medium cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                 <i data-lucide="layout-grid" class="w-4 h-4"></i>
                 <span>四宮格同步畫面 (最多 4 部)</span>
               </button>
@@ -630,7 +648,10 @@
             </button>
             <button id="btnPlayPause" type="button" aria-label="播放或暫停"
               class="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-40">
-              <i data-lucide="play" id="iconPlayPause" class="w-4 h-4"></i>
+              <span id="iconPlayPause" class="inline-flex items-center">
+                <span data-play-icon class="inline-flex"><i data-lucide="play" class="w-4 h-4"></i></span>
+                <span data-pause-icon class="hidden inline-flex"><i data-lucide="pause" class="w-4 h-4"></i></span>
+              </span>
               <span id="labelPlayPause">播放</span>
             </button>
             <button id="btnStepFwd" type="button" aria-label="前進 0.2 秒"
@@ -679,7 +700,7 @@
 
         <div id="timelineArea" class="relative select-none rounded-lg bg-studio-bg border border-studio-border p-3 cursor-pointer overflow-hidden">
           <!-- Time Ruler -->
-          <div id="timelineRuler" class="relative h-5 border-b border-studio-border/80 mb-2.5 flex justify-between text-[10px] font-mono text-slate-500 tabular-nums">
+          <div id="timelineRuler" class="relative h-5 border-b border-studio-border/80 mb-2.5 ml-10 flex justify-between text-[10px] font-mono text-slate-500 tabular-nums">
             <span>00:00.0</span><span>00:00.0</span><span>00:00.0</span><span>00:00.0</span><span>00:00.0</span>
           </div>
 
@@ -726,14 +747,14 @@
   </main>
 
   <!-- Export / Demo Progress Modal -->
-  <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-studio-panel border border-studio-border rounded-2xl p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="modalTitle" class="text-base font-bold text-slate-100 flex items-center gap-2">
-          <i data-lucide="loader-2" class="w-5 h-5 text-blue-400 animate-spin" id="modalSpinner"></i>
+          <span id="modalSpinner" class="inline-flex items-center"><i data-lucide="loader-2" class="w-5 h-5 text-blue-400 animate-spin"></i></span>
           <span>正在合併並渲染影片...</span>
         </h3>
-        <button id="btnCloseModal" type="button" class="hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-studio-hover cursor-pointer">
+        <button id="btnCloseModal" type="button" aria-label="關閉視窗" class="hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-studio-hover cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -818,6 +839,8 @@
         fps: 30,
         isPlaying: false,
         isExporting: false,
+        isGeneratingDemo: false,
+        loadGen: 0,
         currentTime: 0,
         lastFrameTs: 0,
         rafId: null,
@@ -964,12 +987,9 @@
       function ensureAudioContext() {
         if (!audioCtx) {
           const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-          if (!AudioContextClass) return null;
+          if (!AudioContextClass) return Promise.resolve(null);
           audioCtx = new AudioContextClass();
           exportAudioDest = audioCtx.createMediaStreamDestination();
-        }
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume().catch(() => {});
         }
         // Attach every clip's video element ONCE
         state.clips.forEach(clip => attachClipAudio(clip));
@@ -984,7 +1004,10 @@
             state.bgm.gainNode.connect(exportAudioDest);
           } catch (e) {}
         }
-        return audioCtx;
+        if (audioCtx.state === 'suspended') {
+          return audioCtx.resume().then(() => audioCtx).catch(() => audioCtx);
+        }
+        return Promise.resolve(audioCtx);
       }
 
       function attachClipAudio(clip) {
@@ -1105,11 +1128,12 @@
           }
           return { segments, transitions, totalDur: cursor };
         } else {
-          // Parallel modes: all clips start at 0
+          // Parallel modes: all clips start at 0; totalDur only across visible clips
+          const maxVisible = state.mergeMode === 'grid' ? 4 : 2;
           let maxDur = 0;
           const segments = state.clips.map((clip, index) => {
             const dur = getClipPlayDuration(clip);
-            if (dur > maxDur) maxDur = dur;
+            if (index < maxVisible && dur > maxDur) maxDur = dur;
             return { clip, index, tStart: 0, tEnd: dur, dur };
           });
           return { segments, transitions: [], totalDur: maxDur };
@@ -1129,77 +1153,155 @@
         v.crossOrigin = 'anonymous';
         v.preload = 'auto';
         v.src = url;
+        v.addEventListener('seeked', () => {
+          if (!state.isPlaying && !state.isExporting) {
+            renderCanvasComposition(state.currentTime);
+          }
+        });
         els.mediaPool.appendChild(v);
         return v;
       }
 
-      function addVideoFiles(fileList, customNames) {
+      function disposeClip(clip) {
+        if (!clip) return;
+        if (clip.sourceNode) {
+          try { clip.sourceNode.disconnect(); } catch (e) {}
+          clip.sourceNode = null;
+        }
+        if (clip.gainNode) {
+          try { clip.gainNode.disconnect(); } catch (e) {}
+          clip.gainNode = null;
+        }
+        if (clip.videoEl) {
+          clip.videoEl.pause();
+          clip.videoEl.removeAttribute('src');
+          clip.videoEl.load();
+          clip.videoEl.remove();
+          clip.videoEl = null;
+        }
+        releaseUrl(clip.url);
+      }
+
+      async function addVideoFiles(fileList, customNames) {
         const files = Array.from(fileList || []);
         if (files.length === 0) return;
         pausePlayback();
+        const gen = state.loadGen;
 
-        files.forEach((file, idx) => {
+        const results = await Promise.all(files.map((file, idx) => new Promise(resolve => {
           const url = URL.createObjectURL(file);
           retainUrl(url);
           const video = createVideoElement(url);
 
-          const onMeta = async () => {
+          const cleanup = () => {
             video.removeEventListener('loadedmetadata', onMeta);
             video.removeEventListener('error', onErr);
-
-            const dur = await videoDuration(video);
-            if (!dur || !video.videoWidth) return onErr();
-            const clip = {
-              id: nextClipUid++,
-              name: (customNames && customNames[idx]) || file.name || `影片 ${state.clips.length + 1}`,
-              url,
-              duration: dur,
-              videoWidth: video.videoWidth || 1280,
-              videoHeight: video.videoHeight || 720,
-              start: 0,
-              end: dur,
-              volume: 1.0,
-              muted: false,
-              speed: 1.0,
-              fit: 'contain',
-              filterPreset: 'none',
-              brightness: 100,
-              contrast: 100,
-              saturate: 100,
-              rotate: 0,
-              flipH: false,
-              videoEl: video,
-              sourceNode: null,
-              gainNode: null
-            };
-
-            state.clips.push(clip);
-            if (audioCtx) attachClipAudio(clip);
-            state.selectedClipId = clip.id;
-            state.activeTab = 'clip';
-
-            video.currentTime = 0;
-            video.addEventListener('seeked', function onSeek() {
-              video.removeEventListener('seeked', onSeek);
-              renderFrameAt(state.currentTime);
-            });
-
-            updateAllUI();
-            showToast(`已加入第 ${state.clips.length} 部影片：${clip.name}`, 'success');
           };
 
           const onErr = () => {
-            video.removeEventListener('loadedmetadata', onMeta);
-            video.removeEventListener('error', onErr);
+            cleanup();
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
             video.remove();
             releaseUrl(url);
-            showToast(`無法讀取「${file.name}」，請確認為 MP4 / WebM / MOV 格式`, 'error');
+            if (gen === state.loadGen) {
+              showToast(`無法讀取「${file.name}」，請確認為 MP4 / WebM / MOV 格式`, 'error');
+            }
+            resolve(null);
+          };
+
+          const onMeta = async () => {
+            cleanup();
+            const dur = await videoDuration(video);
+            if (gen !== state.loadGen) {
+              video.pause();
+              video.removeAttribute('src');
+              video.load();
+              video.remove();
+              releaseUrl(url);
+              resolve(null);
+              return;
+            }
+            if (!dur || !video.videoWidth) {
+              onErr();
+              return;
+            }
+            resolve({ file, idx, url, video, dur });
           };
 
           video.addEventListener('loadedmetadata', onMeta);
           video.addEventListener('error', onErr);
           video.load();
+        })));
+
+        const loaded = results.filter(Boolean);
+        if (gen !== state.loadGen) {
+          loaded.forEach(item => {
+            item.video.pause();
+            item.video.removeAttribute('src');
+            item.video.load();
+            item.video.remove();
+            releaseUrl(item.url);
+          });
+          return;
+        }
+        if (loaded.length === 0) return;
+
+        loaded.forEach(item => {
+          const { file, idx, url, video, dur } = item;
+          const clip = {
+            id: nextClipUid++,
+            name: (customNames && customNames[idx]) || file.name || `影片 ${state.clips.length + 1}`,
+            url,
+            duration: dur,
+            videoWidth: video.videoWidth || 1280,
+            videoHeight: video.videoHeight || 720,
+            start: 0,
+            end: dur,
+            volume: 1.0,
+            muted: false,
+            speed: 1.0,
+            fit: 'contain',
+            filterPreset: 'none',
+            brightness: 100,
+            contrast: 100,
+            saturate: 100,
+            rotate: 0,
+            flipH: false,
+            videoEl: video,
+            sourceNode: null,
+            gainNode: null
+          };
+
+          state.clips.push(clip);
+          if (audioCtx) attachClipAudio(clip);
+          state.selectedClipId = clip.id;
+          state.activeTab = 'clip';
+
+          if (video.readyState >= 2) {
+            renderFrameAt(state.currentTime);
+          } else {
+            const onReady = () => {
+              if (!state.isPlaying && !state.isExporting) {
+                renderFrameAt(state.currentTime);
+              }
+            };
+            video.addEventListener('loadeddata', onReady, { once: true });
+            video.addEventListener('seeked', onReady, { once: true });
+          }
+          if (video.currentTime !== 0) {
+            video.currentTime = 0;
+          }
         });
+
+        updateAllUI();
+        renderFrameAt(state.currentTime);
+        if (loaded.length === 1) {
+          showToast(`已加入第 ${state.clips.length} 部影片：${state.clips[state.clips.length - 1].name}`, 'success');
+        } else {
+          showToast(`已依序加入 ${loaded.length} 部影片（共 ${state.clips.length} 段）`, 'success');
+        }
       }
 
       function removeClipById(id) {
@@ -1207,11 +1309,7 @@
         if (idx === -1) return;
         pausePlayback();
         const [removed] = state.clips.splice(idx, 1);
-        if (removed.videoEl) {
-          removed.videoEl.pause();
-          removed.videoEl.remove();
-        }
-        releaseUrl(removed.url);
+        disposeClip(removed);
 
         if (state.selectedClipId === id) {
           state.selectedClipId = state.clips.length > 0 ? state.clips[Math.min(idx, state.clips.length - 1)].id : null;
@@ -1219,7 +1317,7 @@
         const layout = computeTimelineLayout();
         state.currentTime = Math.min(state.currentTime, layout.totalDur);
         updateAllUI();
-        renderFrameAt(state.currentTime);
+        renderFrameAt(state.currentTime, layout);
         showToast(`已移除片段：${removed.name}`, 'info');
       }
 
@@ -1252,7 +1350,7 @@
         newVideo.addEventListener('loadedmetadata', () => {
           newVideo.currentTime = copy.start;
           renderFrameAt(state.currentTime);
-        });
+        }, { once: true });
         newVideo.load();
         if (audioCtx) attachClipAudio(copy);
         state.clips.splice(idx + 1, 0, copy);
@@ -1262,6 +1360,10 @@
       }
 
       function splitAtPlayhead() {
+        if (state.mergeMode !== 'concat') {
+          showToast('分割功能僅適用於「前後串接」模式，請先切換合併模式', 'info');
+          return;
+        }
         const layout = computeTimelineLayout();
         if (layout.segments.length === 0) return;
         pausePlayback();
@@ -1299,7 +1401,7 @@
         rightVideo.addEventListener('loadedmetadata', () => {
           rightVideo.currentTime = rightClip.start;
           renderFrameAt(state.currentTime);
-        });
+        }, { once: true });
         rightVideo.load();
         if (audioCtx) attachClipAudio(rightClip);
 
@@ -1358,22 +1460,69 @@
         renderFrameAt(state.currentTime);
       }
 
+      let bgmLoadGen = 0;
+
       function loadBgmFile(file, customName) {
         if (!file) return;
         pausePlayback();
-        if (state.bgm.url) URL.revokeObjectURL(state.bgm.url);
+        const gen = ++bgmLoadGen;
+        const prevUrl = state.bgm.url;
+        const prevLoaded = state.bgm.loaded;
+        const prevName = state.bgm.name;
+
         const url = URL.createObjectURL(file);
-        state.bgm.loaded = true;
-        state.bgm.url = url;
-        state.bgm.name = customName || file.name || '背景配樂';
+        const name = customName || file.name || '背景配樂';
+
+        const cleanup = () => {
+          els.bgmAudioEl.removeEventListener('loadedmetadata', onLoaded);
+          els.bgmAudioEl.removeEventListener('error', onErr);
+        };
+
+        const onLoaded = () => {
+          cleanup();
+          if (gen !== bgmLoadGen) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          if (prevUrl) URL.revokeObjectURL(prevUrl);
+          state.bgm.loaded = true;
+          state.bgm.url = url;
+          state.bgm.name = name;
+          updateAllUI();
+          showToast(`已載入背景音樂：${state.bgm.name}`, 'success');
+        };
+
+        const onErr = () => {
+          cleanup();
+          URL.revokeObjectURL(url);
+          if (gen !== bgmLoadGen) return;
+          if (prevLoaded && prevUrl) {
+            els.bgmAudioEl.src = prevUrl;
+            els.bgmAudioEl.loop = state.bgm.loop;
+            els.bgmAudioEl.load();
+            state.bgm.loaded = prevLoaded;
+            state.bgm.url = prevUrl;
+            state.bgm.name = prevName;
+          } else {
+            els.bgmAudioEl.removeAttribute('src');
+            els.bgmAudioEl.load();
+            state.bgm.loaded = false;
+            state.bgm.url = null;
+            state.bgm.name = '';
+          }
+          updateAllUI();
+          showToast(`無法讀取音訊檔案「${name}」，請確認為 MP3 / WAV / OGG / M4A 格式`, 'error');
+        };
+
+        els.bgmAudioEl.addEventListener('loadedmetadata', onLoaded);
+        els.bgmAudioEl.addEventListener('error', onErr);
         els.bgmAudioEl.src = url;
         els.bgmAudioEl.loop = state.bgm.loop;
         els.bgmAudioEl.load();
-        updateAllUI();
-        showToast(`已載入背景音樂：${state.bgm.name}`, 'success');
       }
 
       function removeBgm() {
+        bgmLoadGen++;
         pausePlayback();
         if (state.bgm.url) URL.revokeObjectURL(state.bgm.url);
         els.bgmAudioEl.pause();
@@ -1442,9 +1591,10 @@
       // 8. Procedural 3-Clip Demo Generator
       // ==========================================
       async function generateDemoVideos() {
-        if (state.isExporting) return;
+        if (state.isExporting || state.isGeneratingDemo) return;
+        state.isGeneratingDemo = true;
         pausePlayback();
-        ensureAudioContext();
+        await ensureAudioContext();
 
         openModal('正在生成 3 段範例影片...', '正在瀏覽器即時合成 3 段不同風格的 2.8 秒動態短片（含音效），完成後可體驗 N 段串接、分割與字幕！', false);
         const durationMs = 2800;
@@ -1459,10 +1609,11 @@
             const stream = c.captureStream(fps);
 
             let osc = null;
+            let gain = null;
             if (audioCtx) {
               const dest = audioCtx.createMediaStreamDestination();
               osc = audioCtx.createOscillator();
-              const gain = audioCtx.createGain();
+              gain = audioCtx.createGain();
               osc.type = theme === 'sunrise' ? 'triangle' : 'sine';
               osc.frequency.setValueAtTime(freqHz, audioCtx.currentTime);
               gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
@@ -1472,17 +1623,46 @@
               dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
             }
 
+            const cleanupMedia = () => {
+              if (osc) {
+                try { osc.stop(); } catch (e) {}
+                try { osc.disconnect(); } catch (e) {}
+                osc = null;
+              }
+              if (gain) {
+                try { gain.disconnect(); } catch (e) {}
+                gain = null;
+              }
+              stream.getTracks().forEach(t => t.stop());
+            };
+
             const opts = bestCodec.mime ? { mimeType: bestCodec.mime } : {};
             let recorder;
-            try { recorder = new MediaRecorder(stream, opts); } catch (e) { recorder = new MediaRecorder(stream); }
+            try {
+              try { recorder = new MediaRecorder(stream, opts); }
+              catch (e) { recorder = new MediaRecorder(stream); }
+            } catch (e) {
+              cleanupMedia();
+              reject(e);
+              return;
+            }
             const chunks = [];
             recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
             recorder.onstop = () => {
-              if (osc) { try { osc.stop(); } catch (e) {} }
+              cleanupMedia();
               resolve(new Blob(chunks, { type: recorder.mimeType || 'video/webm' }));
             };
-            recorder.onerror = reject;
-            recorder.start(100);
+            recorder.onerror = err => {
+              cleanupMedia();
+              reject(err);
+            };
+            try {
+              recorder.start(100);
+            } catch (e) {
+              cleanupMedia();
+              reject(e);
+              return;
+            }
             const startTime = performance.now();
 
             function draw() {
@@ -1526,7 +1706,7 @@
               g.fillText(`TIME ${(elapsed / 1000).toFixed(2)}s / 2.80s`, 56, 104);
 
               if (elapsed < durationMs) requestAnimationFrame(draw);
-              else recorder.stop();
+              else if (recorder.state !== 'inactive') recorder.stop();
             }
             requestAnimationFrame(draw);
           });
@@ -1546,11 +1726,14 @@
           ]);
           clearInterval(ticker);
           closeModal();
-          addVideoFiles([b1, b2, b3], ['範例1_城市晨光.webm', '範例2_夜空星河.webm', '範例3_霓虹律動.webm']);
+          const ext = bestCodec.ext || 'webm';
+          addVideoFiles([b1, b2, b3], [`範例1_城市晨光.${ext}`, `範例2_夜空星河.${ext}`, `範例3_霓虹律動.${ext}`]);
         } catch (err) {
           clearInterval(ticker);
           closeModal();
           showToast('範例影片生成失敗，請改用上傳本地影片檔案', 'error');
+        } finally {
+          state.isGeneratingDemo = false;
         }
       }
 
@@ -1610,6 +1793,35 @@
         ctx.restore();
       }
 
+      function wrapCanvasText(text, maxWidth) {
+        const lines = [];
+        const paragraphs = String(text).split(/\r?\n/);
+        paragraphs.forEach(para => {
+          if (!para) {
+            lines.push('');
+            return;
+          }
+          let current = '';
+          for (const ch of Array.from(para)) {
+            const test = current + ch;
+            if (current && ctx.measureText(test).width > maxWidth) {
+              const lastSpace = current.lastIndexOf(' ');
+              if (lastSpace > 0 && ch !== ' ') {
+                lines.push(current.slice(0, lastSpace));
+                current = current.slice(lastSpace + 1) + ch;
+              } else {
+                lines.push(current);
+                current = ch === ' ' ? '' : ch;
+              }
+            } else {
+              current = test;
+            }
+          }
+          if (current) lines.push(current);
+        });
+        return lines.length ? lines : [''];
+      }
+
       function renderOverlays(t, W, H) {
         if (state.overlays.length === 0) return;
         const scale = W / 1280;
@@ -1621,25 +1833,29 @@
           ctx.font = `700 ${fontSize}px Inter, "Noto Sans TC", sans-serif`;
           ctx.textBaseline = 'middle';
 
-          const metrics = ctx.measureText(ov.text);
-          const textW = metrics.width;
           const padX = Math.round(20 * scale);
           const padY = Math.round(12 * scale);
+          const marginX = Math.round(36 * scale);
+          const maxTextW = Math.max(120 * scale, W - marginX * 2 - padX * 2);
+          const lines = wrapCanvasText(ov.text, maxTextW);
+          const lineHeight = Math.round(fontSize * 1.3);
+          const textW = Math.min(maxTextW, Math.max(...lines.map(l => ctx.measureText(l).width)));
+          const totalTextH = lineHeight * lines.length;
           const boxW = textW + padX * 2;
-          const boxH = fontSize + padY * 2;
+          const boxH = totalTextH + padY * 2;
 
           let x = W / 2;
-          let y = H - Math.round(72 * scale);
+          let y = H - Math.round(48 * scale) - boxH / 2;
           ctx.textAlign = 'center';
 
           if (ov.pos === 'center') {
             x = W / 2; y = H / 2;
           } else if (ov.pos === 'topLeft') {
             ctx.textAlign = 'left';
-            x = Math.round(36 * scale); y = Math.round(48 * scale);
+            x = marginX; y = Math.round(24 * scale) + boxH / 2;
           } else if (ov.pos === 'topRight') {
             ctx.textAlign = 'right';
-            x = W - Math.round(36 * scale); y = Math.round(48 * scale);
+            x = W - marginX; y = Math.round(24 * scale) + boxH / 2;
           }
 
           if (ov.hasBg) {
@@ -1656,12 +1872,15 @@
           ctx.shadowColor = 'rgba(0,0,0,0.65)';
           ctx.shadowBlur = 8;
           ctx.fillStyle = ov.color;
-          ctx.fillText(ov.text, x, y);
+          const startY = y - totalTextH / 2 + lineHeight / 2;
+          lines.forEach((line, idx) => {
+            ctx.fillText(line, x, startY + idx * lineHeight);
+          });
           ctx.restore();
         });
       }
 
-      function renderCanvasComposition(t) {
+      function renderCanvasComposition(t, layout = computeTimelineLayout()) {
         const W = els.previewCanvas.width;
         const H = els.previewCanvas.height;
         ctx.save();
@@ -1671,7 +1890,6 @@
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
 
-        const layout = computeTimelineLayout();
         if (layout.segments.length === 0) return;
 
         if (state.mergeMode === 'concat') {
@@ -1758,10 +1976,9 @@
         renderOverlays(t, W, H);
       }
 
-      function renderFrameAt(t) {
-        const layout = computeTimelineLayout();
+      function renderFrameAt(t, layout = computeTimelineLayout()) {
         state.currentTime = Math.max(0, Math.min(t, layout.totalDur || 0));
-        updateTimeDisplay();
+        updateTimeDisplay(layout);
 
         layout.segments.forEach(seg => {
           const clip = seg.clip;
@@ -1774,7 +1991,7 @@
           }
         });
 
-        renderCanvasComposition(state.currentTime);
+        renderCanvasComposition(state.currentTime, layout);
       }
 
       // ==========================================
@@ -1870,15 +2087,15 @@
           const curLayout = computeTimelineLayout();
           if (state.currentTime >= curLayout.totalDur) {
             state.currentTime = curLayout.totalDur;
-            renderCanvasComposition(state.currentTime);
-            updateTimeDisplay();
+            renderCanvasComposition(state.currentTime, curLayout);
+            updateTimeDisplay(curLayout);
             pausePlayback();
             return;
           }
 
           syncMediaPlayback(state.currentTime, curLayout);
-          renderCanvasComposition(state.currentTime);
-          updateTimeDisplay();
+          renderCanvasComposition(state.currentTime, curLayout);
+          updateTimeDisplay(curLayout);
           state.rafId = requestAnimationFrame(tick);
         }
 
@@ -1900,14 +2117,23 @@
       function captureSnapshot() {
         if (state.clips.length === 0) return;
         renderCanvasComposition(state.currentTime);
-        const link = document.createElement('a');
-        link.download = `DualCut_Snapshot_${Date.now()}.png`;
-        link.href = els.previewCanvas.toDataURL('image/png');
-        link.click();
-        showToast('已擷取目前預覽畫面並下載 PNG', 'success');
+        els.previewCanvas.toBlob(blob => {
+          if (!blob) {
+            showToast('擷取預覽畫面失敗', 'error');
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.download = `DualCut_Snapshot_${Date.now()}.png`;
+          link.href = url;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('已擷取目前預覽畫面並下載 PNG', 'success');
+        }, 'image/png');
       }
 
       async function startExport() {
+        if (state.isExporting) return;
         const layout = computeTimelineLayout();
         if (layout.totalDur <= 0) {
           showToast('請先上傳影片或載入範例影片再匯出', 'error');
@@ -1919,17 +2145,30 @@
         }
 
         pausePlayback();
-        ensureAudioContext();
         state.isExporting = true;
         state.exportCancelFlag = false;
         state.currentTime = 0;
 
-        // Pre-seek all clips to start
+        await ensureAudioContext();
+
+        // Pre-seek all clips to start with proper cleanup
         const seeks = state.clips.map(c => new Promise(res => {
-          const onS = () => { c.videoEl.removeEventListener('seeked', onS); res(); };
-          c.videoEl.addEventListener('seeked', onS);
+          if (!c.videoEl) { res(); return; }
+          if (Math.abs(c.videoEl.currentTime - c.start) < 0.01 && c.videoEl.readyState >= 2) {
+            res();
+            return;
+          }
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            c.videoEl.removeEventListener('seeked', done);
+            res();
+          };
+          const timer = setTimeout(done, 400);
+          c.videoEl.addEventListener('seeked', done, { once: true });
           c.videoEl.currentTime = c.start;
-          setTimeout(res, 300);
         }));
         if (state.bgm.loaded) els.bgmAudioEl.currentTime = 0;
 
@@ -1940,6 +2179,13 @@
         );
         await Promise.all(seeks);
 
+        if (state.exportCancelFlag) {
+          state.isExporting = false;
+          closeModal();
+          showToast('已取消影片匯出', 'info');
+          return;
+        }
+
         const canvasStream = els.previewCanvas.captureStream(state.fps);
         const combinedStream = new MediaStream();
         canvasStream.getVideoTracks().forEach(t => combinedStream.addTrack(t));
@@ -1947,20 +2193,37 @@
           exportAudioDest.stream.getAudioTracks().forEach(t => combinedStream.addTrack(t));
         }
 
+        const abortExport = (msg) => {
+          canvasStream.getTracks().forEach(track => track.stop());
+          state.isExporting = false;
+          state.clips.forEach(c => { if (c.videoEl) c.videoEl.pause(); });
+          if (els.bgmAudioEl) els.bgmAudioEl.pause();
+          closeModal();
+          showToast(msg || '影片匯出失敗，請重試或更換瀏覽器', 'error');
+        };
+
         const recorderOpts = { videoBitsPerSecond: state.width >= 1920 ? 8000000 : 4500000 };
         if (bestCodec.mime) recorderOpts.mimeType = bestCodec.mime;
 
         let recorder;
-        try { recorder = new MediaRecorder(combinedStream, recorderOpts); }
-        catch (e) { recorder = new MediaRecorder(combinedStream); }
+        try {
+          try { recorder = new MediaRecorder(combinedStream, recorderOpts); }
+          catch (e) { recorder = new MediaRecorder(combinedStream); }
+        } catch (e) {
+          abortExport('無法啟動影片編碼器，請確認瀏覽器支援 MediaRecorder');
+          return;
+        }
 
         const chunks = [];
         recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        recorder.onerror = () => {
+          abortExport('錄製過程發生錯誤，已中止匯出');
+        };
         recorder.onstop = () => {
           canvasStream.getTracks().forEach(track => track.stop());
           state.isExporting = false;
-          state.clips.forEach(c => c.videoEl.pause());
-          els.bgmAudioEl.pause();
+          state.clips.forEach(c => { if (c.videoEl) c.videoEl.pause(); });
+          if (els.bgmAudioEl) els.bgmAudioEl.pause();
 
           if (state.exportCancelFlag) {
             closeModal();
@@ -1976,7 +2239,7 @@
           const ext = (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
 
           els.modalSpinner.classList.add('hidden');
-          els.modalTitle.querySelector('span').textContent = '影片合併完成！';
+          els.modalTitle.lastElementChild.textContent = '影片合併完成！';
           els.modalDesc.textContent = '已完成多片段畫面、字幕與音軌合成，可直接預覽或點擊下載。';
           updateModalProgress(100, `檔案大小：${sizeMB} MB`);
           els.modalActionRow.classList.add('hidden');
@@ -1990,13 +2253,21 @@
           showToast(`影片匯出成功（${sizeMB} MB）`, 'success');
         };
 
-        recorder.start(200);
+        try {
+          recorder.start(200);
+        } catch (e) {
+          abortExport('無法開始錄製影片，請重試');
+          return;
+        }
+
         let exportTime = 0;
         let lastTs = performance.now();
         syncMediaPlayback(0, layout);
 
         function exportLoop(now) {
           if (state.exportCancelFlag) {
+            state.clips.forEach(c => { if (c.videoEl) c.videoEl.pause(); });
+            if (els.bgmAudioEl) els.bgmAudioEl.pause();
             if (recorder.state !== 'inactive') recorder.stop();
             return;
           }
@@ -2008,16 +2279,18 @@
           updateModalProgress(pct, `${formatShortTime(Math.min(exportTime, layout.totalDur))} / ${formatShortTime(layout.totalDur)}`);
 
           state.currentTime = Math.min(exportTime, layout.totalDur);
-          updateTimeDisplay();
+          updateTimeDisplay(layout);
 
           if (exportTime >= layout.totalDur) {
-            renderCanvasComposition(layout.totalDur);
+            state.clips.forEach(c => { if (c.videoEl) c.videoEl.pause(); });
+            if (els.bgmAudioEl) els.bgmAudioEl.pause();
+            renderCanvasComposition(layout.totalDur, layout);
             setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 120);
             return;
           }
 
           syncMediaPlayback(exportTime, layout);
-          renderCanvasComposition(exportTime);
+          renderCanvasComposition(exportTime, layout);
           requestAnimationFrame(exportLoop);
         }
         requestAnimationFrame(exportLoop);
@@ -2028,7 +2301,7 @@
       // ==========================================
       function openModal(title, desc, canCancel) {
         els.modalSpinner.classList.remove('hidden');
-        els.modalTitle.querySelector('span').textContent = title;
+        els.modalTitle.lastElementChild.textContent = title;
         els.modalDesc.textContent = desc;
         els.modalProgressBar.style.width = '0%';
         els.modalProgressText.textContent = '0%';
@@ -2053,6 +2326,15 @@
       // ==========================================
       // 13. UI Rendering
       // ==========================================
+      let cachedLaneMetrics = { leftOffset: 52, width: 0 };
+
+      function measureTrackLane() {
+        const laneRect = els.videoTrackLane.getBoundingClientRect();
+        const areaRect = els.timelineArea.getBoundingClientRect();
+        cachedLaneMetrics.leftOffset = laneRect.left - areaRect.left;
+        cachedLaneMetrics.width = laneRect.width;
+      }
+
       function updateAllUI() {
         const hasAny = state.clips.length > 0;
         els.headerClipCount.textContent = `${state.clips.length} 片段`;
@@ -2065,14 +2347,15 @@
         els.btnStepBack.disabled = !hasAny;
         els.btnStepFwd.disabled = !hasAny;
         els.btnSplitPlayhead.disabled = !hasAny;
-        els.btnJumpNextClip.disabled = state.clips.length < 2;
+        els.btnJumpNextClip.disabled = state.mergeMode !== 'concat' || state.clips.length < 2;
 
         renderClipList();
         renderOverlayList();
         renderBgmUI();
         renderTabsAndInspector();
-        renderTimelineTracks();
-        updateTimeDisplay();
+        const layout = computeTimelineLayout();
+        renderTimelineTracks(layout);
+        updateTimeDisplay(layout);
 
         if (window.lucide) window.lucide.createIcons();
       }
@@ -2098,19 +2381,19 @@
                   <span class="text-xs font-medium text-slate-100 truncate">${escapeHtml(clip.name)}</span>
                 </div>
                 <div class="flex items-center gap-0.5 shrink-0">
-                  <button type="button" data-action="up" data-id="${clip.id}" ${idx === 0 ? 'disabled' : ''}
+                  <button type="button" data-action="up" data-id="${clip.id}" ${idx === 0 ? 'disabled' : ''} aria-label="上移片段"
                     class="p-1 rounded text-slate-400 hover:text-white hover:bg-studio-bg disabled:opacity-25 cursor-pointer" title="上移">
                     <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
                   </button>
-                  <button type="button" data-action="down" data-id="${clip.id}" ${idx === state.clips.length - 1 ? 'disabled' : ''}
+                  <button type="button" data-action="down" data-id="${clip.id}" ${idx === state.clips.length - 1 ? 'disabled' : ''} aria-label="下移片段"
                     class="p-1 rounded text-slate-400 hover:text-white hover:bg-studio-bg disabled:opacity-25 cursor-pointer" title="下移">
                     <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
                   </button>
-                  <button type="button" data-action="dup" data-id="${clip.id}"
+                  <button type="button" data-action="dup" data-id="${clip.id}" aria-label="複製片段"
                     class="p-1 rounded text-slate-400 hover:text-blue-300 hover:bg-studio-bg cursor-pointer" title="複製片段">
                     <i data-lucide="copy" class="w-3.5 h-3.5"></i>
                   </button>
-                  <button type="button" data-action="del" data-id="${clip.id}"
+                  <button type="button" data-action="del" data-id="${clip.id}" aria-label="刪除片段"
                     class="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer" title="刪除">
                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                   </button>
@@ -2138,7 +2421,7 @@
               <div class="text-xs font-medium text-slate-100 truncate">${escapeHtml(ov.text)}</div>
               <div class="text-[10px] font-mono text-slate-400">${formatShortTime(ov.start)} → ${formatShortTime(ov.end)} · ${posMap[ov.pos] || ov.pos} · ${ov.size}px</div>
             </div>
-            <button type="button" data-del-overlay="${ov.id}"
+            <button type="button" data-del-overlay="${ov.id}" aria-label="刪除字幕" title="刪除字幕"
               class="p-1.5 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             </button>
@@ -2165,7 +2448,7 @@
           const item = tabs[k];
           const isAct = state.activeTab === k;
           item.el.setAttribute('aria-selected', String(isAct));
-          item.el.className = `py-2 px-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+          item.el.className = `py-2 px-1 rounded-md text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
             isAct ? item.cls : 'text-slate-400 hover:text-slate-200'
           }`;
           item.panel.classList.toggle('hidden', !isAct);
@@ -2225,14 +2508,13 @@
         els.mergeModeBtns.forEach(btn => {
           const isSel = btn.dataset.mode === state.mergeMode;
           const spanClass = btn.dataset.mode === 'grid' ? 'col-span-2 flex items-center justify-center gap-2' : 'flex flex-col items-center gap-1';
-          btn.className = `merge-mode-btn ${spanClass} p-2 rounded-lg border text-xs font-medium cursor-pointer transition ${
+          btn.className = `merge-mode-btn ${spanClass} p-2 rounded-lg border text-xs font-medium cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
             isSel ? 'border-blue-500 bg-blue-600/15 text-blue-300' : 'border-studio-border bg-studio-bg text-slate-300 hover:bg-studio-hover'
           }`;
         });
       }
 
-      function renderTimelineTracks() {
-        const layout = computeTimelineLayout();
+      function renderTimelineTracks(layout = computeTimelineLayout()) {
         const total = layout.totalDur || 1;
 
         // Ruler ticks
@@ -2288,22 +2570,21 @@
         }
       }
 
-      function updateTimeDisplay() {
-        const layout = computeTimelineLayout();
+      function updateTimeDisplay(layout = computeTimelineLayout()) {
         els.timeCurrent.textContent = formatTime(state.currentTime);
         els.timeTotal.textContent = formatTime(layout.totalDur);
 
+        if (cachedLaneMetrics.width <= 0) measureTrackLane();
         const pct = layout.totalDur > 0 ? Math.max(0, Math.min(1, state.currentTime / layout.totalDur)) : 0;
-        const laneRect = els.videoTrackLane.getBoundingClientRect();
-        const areaRect = els.timelineArea.getBoundingClientRect();
-        const laneLeftOffset = laneRect.left - areaRect.left;
-        els.playhead.style.left = `${laneLeftOffset + pct * laneRect.width}px`;
+        els.playhead.style.left = `${cachedLaneMetrics.leftOffset + pct * cachedLaneMetrics.width}px`;
       }
 
       function updatePlayButtonUI() {
         els.labelPlayPause.textContent = state.isPlaying ? '暫停' : '播放';
-        els.iconPlayPause.setAttribute('data-lucide', state.isPlaying ? 'pause' : 'play');
-        if (window.lucide) window.lucide.createIcons();
+        const playIcon = els.iconPlayPause.querySelector('[data-play-icon]');
+        const pauseIcon = els.iconPlayPause.querySelector('[data-pause-icon]');
+        if (playIcon) playIcon.classList.toggle('hidden', state.isPlaying);
+        if (pauseIcon) pauseIcon.classList.toggle('hidden', !state.isPlaying);
       }
 
       // ==========================================
@@ -2312,6 +2593,12 @@
       els.btnAddClips.addEventListener('click', () => els.fileInputMulti.click());
       els.btnHeroUpload.addEventListener('click', () => els.fileInputMulti.click());
       els.multiDropZone.addEventListener('click', () => els.fileInputMulti.click());
+      els.multiDropZone.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          els.fileInputMulti.click();
+        }
+      });
 
       els.fileInputMulti.addEventListener('change', e => {
         if (e.target.files && e.target.files.length) addVideoFiles(e.target.files);
@@ -2368,12 +2655,24 @@
       els.btnSwapClips.addEventListener('click', swapClipsOrder);
       els.btnExport.addEventListener('click', startExport);
       els.btnResetAll.addEventListener('click', () => {
+        if (state.isExporting) return;
+        const hasWorkspaceContent = state.clips.length > 0 || state.overlays.length > 0 || state.bgm.loaded;
+        if (hasWorkspaceContent && !confirm('確定要清除所有影片片段、字幕與背景配樂嗎？')) {
+          return;
+        }
+        state.loadGen++;
         pausePlayback();
-        state.clips.forEach(c => { if (c.videoEl) c.videoEl.remove(); releaseUrl(c.url); });
+        state.clips.forEach(disposeClip);
         state.clips = [];
         state.selectedClipId = null;
         state.overlays = [];
         if (state.bgm.loaded) removeBgm();
+        if (state.exportedUrl) {
+          URL.revokeObjectURL(state.exportedUrl);
+          state.exportedUrl = null;
+          els.exportedPreviewVideo.removeAttribute('src');
+          els.exportedPreviewVideo.load();
+        }
         state.currentTime = 0;
         updateAllUI();
         renderFrameAt(0);
@@ -2395,44 +2694,78 @@
       els.btnSplitFromInsp.addEventListener('click', splitAtPlayhead);
       els.btnSplitPlayhead.addEventListener('click', splitAtPlayhead);
 
+      function updateTrimSliderPreview(clip) {
+        els.valStart.textContent = formatShortTime(clip.start);
+        els.valEnd.textContent = formatShortTime(clip.end);
+        els.inspTrimDuration.textContent = `輸出 ${formatShortTime(getClipPlayDuration(clip))}`;
+        const layout = computeTimelineLayout();
+        renderTimelineTracks(layout);
+        renderFrameAt(state.currentTime, layout);
+      }
+
       els.sliderStart.addEventListener('input', () => {
         const clip = getSelectedClip();
         if (!clip) return;
         clip.start = Math.min(parseFloat(els.sliderStart.value), clip.end - 0.15);
-        updateAllUI();
-        renderFrameAt(state.currentTime);
+        els.sliderStart.value = clip.start.toFixed(2);
+        updateTrimSliderPreview(clip);
       });
+      els.sliderStart.addEventListener('change', () => updateAllUI());
 
       els.sliderEnd.addEventListener('input', () => {
         const clip = getSelectedClip();
         if (!clip) return;
         clip.end = Math.max(parseFloat(els.sliderEnd.value), clip.start + 0.15);
-        updateAllUI();
-        renderFrameAt(state.currentTime);
+        els.sliderEnd.value = clip.end.toFixed(2);
+        updateTrimSliderPreview(clip);
       });
+      els.sliderEnd.addEventListener('change', () => updateAllUI());
+
+      function getSelectedClipSourceTime(clip) {
+        const layout = computeTimelineLayout();
+        const seg = layout.segments.find(s => s.clip.id === clip.id);
+        if (!seg) return null;
+        if (state.currentTime < seg.tStart - 0.01 || state.currentTime > seg.tEnd + 0.01) {
+          return null;
+        }
+        const localT = Math.max(0, state.currentTime - seg.tStart);
+        return Math.max(0, Math.min(clip.duration, clip.start + localT * clip.speed));
+      }
 
       els.btnSetInPlayhead.addEventListener('click', () => {
         const clip = getSelectedClip();
         if (!clip) return;
-        const t = clip.videoEl.currentTime;
-        if (t < clip.end - 0.15) {
-          clip.start = Math.max(0, t);
-          updateAllUI();
-          renderFrameAt(state.currentTime);
-          showToast(`已將起點設為 ${formatShortTime(clip.start)}`, 'info');
+        const t = getSelectedClipSourceTime(clip);
+        if (t === null) {
+          showToast('請先將播放頭移至所選片段的時間區間內', 'info');
+          return;
         }
+        if (t >= clip.end - 0.15) {
+          showToast('起點必須早於終點至少 0.15 秒', 'info');
+          return;
+        }
+        clip.start = Math.max(0, t);
+        updateAllUI();
+        renderFrameAt(state.currentTime);
+        showToast(`已將起點設為 ${formatShortTime(clip.start)}`, 'info');
       });
 
       els.btnSetOutPlayhead.addEventListener('click', () => {
         const clip = getSelectedClip();
         if (!clip) return;
-        const t = clip.videoEl.currentTime;
-        if (t > clip.start + 0.15) {
-          clip.end = Math.min(clip.duration, t);
-          updateAllUI();
-          renderFrameAt(state.currentTime);
-          showToast(`已將終點設為 ${formatShortTime(clip.end)}`, 'info');
+        const t = getSelectedClipSourceTime(clip);
+        if (t === null) {
+          showToast('請先將播放頭移至所選片段的時間區間內', 'info');
+          return;
         }
+        if (t <= clip.start + 0.15) {
+          showToast('終點必須晚於起點至少 0.15 秒', 'info');
+          return;
+        }
+        clip.end = Math.min(clip.duration, t);
+        updateAllUI();
+        renderFrameAt(state.currentTime);
+        showToast(`已將終點設為 ${formatShortTime(clip.end)}`, 'info');
       });
 
       els.sliderVolume.addEventListener('input', () => {
@@ -2556,9 +2889,11 @@
       els.sliderTransDur.addEventListener('input', () => {
         state.transitionDuration = parseFloat(els.sliderTransDur.value);
         els.valTransDur.textContent = `${state.transitionDuration.toFixed(1)} 秒`;
-        updateAllUI();
-        renderFrameAt(state.currentTime);
+        const layout = computeTimelineLayout();
+        renderTimelineTracks(layout);
+        renderFrameAt(state.currentTime, layout);
       });
+      els.sliderTransDur.addEventListener('change', () => updateAllUI());
 
       els.selectResolution.addEventListener('change', () => {
         const [w, h] = els.selectResolution.value.split('x').map(Number);
@@ -2586,7 +2921,7 @@
         pausePlayback();
         const layout = computeTimelineLayout();
         const nextSeg = layout.segments.find(s => s.tStart > state.currentTime + 0.05);
-        renderFrameAt(nextSeg ? nextSeg.tStart : 0);
+        renderFrameAt(nextSeg ? nextSeg.tStart : 0, layout);
       });
 
       // Timeline Scrubbing
@@ -2596,7 +2931,7 @@
         if (layout.totalDur <= 0) return;
         const rect = els.videoTrackLane.getBoundingClientRect();
         const pct = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
-        renderFrameAt(pct * layout.totalDur);
+        renderFrameAt(pct * layout.totalDur, layout);
       }
 
       els.timelineArea.addEventListener('mousedown', e => {
@@ -2613,9 +2948,13 @@
         if (e.touches[0]) scrubFromClientX(e.touches[0].clientX);
       }, { passive: true });
       window.addEventListener('touchmove', e => {
-        if (isScrubbing && e.touches[0]) scrubFromClientX(e.touches[0].clientX);
-      }, { passive: true });
+        if (isScrubbing && e.touches[0]) {
+          e.preventDefault();
+          scrubFromClientX(e.touches[0].clientX);
+        }
+      }, { passive: false });
       window.addEventListener('touchend', () => { isScrubbing = false; });
+      window.addEventListener('touchcancel', () => { isScrubbing = false; });
 
       // Modal Controls
       els.btnCancelModal.addEventListener('click', () => { state.exportCancelFlag = true; });
@@ -2623,7 +2962,14 @@
 
       // Keyboard Shortcuts
       window.addEventListener('keydown', e => {
-        if (state.isExporting) return;
+        if (!els.modalOverlay.classList.contains('hidden')) {
+          if (e.key === 'Escape' && !state.isExporting && !els.btnCloseModal.classList.contains('hidden')) {
+            e.preventDefault();
+            closeModal();
+          }
+          return;
+        }
+        if (state.isExporting || e.ctrlKey || e.metaKey || e.altKey) return;
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
         if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
         if (e.code === 'Space') {
@@ -2644,12 +2990,39 @@
         }
       });
 
-      window.addEventListener('resize', updateTimeDisplay);
+      window.addEventListener('beforeunload', e => {
+        if (state.isExporting || state.clips.length > 0 || state.overlays.length > 0 || state.bgm.loaded) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
+
+      window.addEventListener('pagehide', () => {
+        if (state.exportedUrl) {
+          URL.revokeObjectURL(state.exportedUrl);
+          state.exportedUrl = null;
+        }
+      });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const laneResizeObserver = new ResizeObserver(() => {
+          measureTrackLane();
+          updateTimeDisplay();
+        });
+        laneResizeObserver.observe(els.videoTrackLane);
+        laneResizeObserver.observe(els.timelineArea);
+      }
+
+      window.addEventListener('resize', () => {
+        measureTrackLane();
+        updateTimeDisplay();
+      });
 
       // ==========================================
       // 15. Init
       // ==========================================
       if (window.lucide) window.lucide.createIcons();
+      measureTrackLane();
       updateAllUI();
     })();
   </script>
