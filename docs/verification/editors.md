@@ -17,14 +17,23 @@ npm install --prefix "$tools_dir" playwright
 "$tools_dir/node_modules/.bin/playwright" install chromium
 NODE_PATH="$tools_dir/node_modules" node tests/browser.cjs
 NODE_PATH="$tools_dir/node_modules" node tests/browser.cjs --long
+PW_CHANNEL=chromium MP4_INPUT=1 NODE_PATH="$tools_dir/node_modules" node tests/browser.cjs
 PW_CHANNEL=chromium PROFILE_AUDIO=1 NODE_PATH="$tools_dir/node_modules" node tests/browser.cjs
 PW_CHANNEL=chromium WEBM_ONLY=1 NODE_PATH="$tools_dir/node_modules" node tests/browser.cjs
 PW_CHANNEL=chromium WEBM_ONLY=1 NODE_PATH="$tools_dir/node_modules" node tests/browser.cjs --long
 ```
 
-[瀏覽器腳本](../../tests/browser.cjs)攔截測試頁的請求並從本機 public 提供檔案，不需要啟動伺服器。測試在記憶體產生帶音軌的紅綠畫面和人物軌道。測試頁會注入讀取編輯器狀態的函式。長片測試會即時產生 62 秒影片再錄製快剪，約需兩分鐘。`PW_CHANNEL=chromium` 使用完整 Chromium，`PROFILE_AUDIO=1` 量測五分鐘合成音訊分析時的緩衝區用量。`WEBM_ONLY=1` 在測試頁模擬無法錄製 MP4 的環境並檢查匯出的 WebM 格式。
+[瀏覽器腳本](../../tests/browser.cjs)攔截測試頁的請求並從本機 public 提供檔案，不需要啟動伺服器。測試在記憶體產生帶音軌的紅綠畫面和人物軌道。測試頁會注入讀取編輯器狀態的函式。長片測試會即時產生 62 秒影片再逐幀編碼快剪。`PW_CHANNEL=chromium` 使用完整 Chromium，`MP4_INPUT=1` 將測試輸入改為 MP4，`PROFILE_AUDIO=1` 量測五分鐘合成音訊分析時的緩衝區用量。`WEBM_ONLY=1` 在測試頁模擬無法錄製 MP4 的環境並檢查匯出的 WebM 格式。
 
-## 2026-12-24 本機結果
+## 2026-12-24 流暢度修正後
+
+- Node 單元測試共 10 項通過。新增連續素材共用解碼器，以及混音跨越四個封包和兩個輸出區塊的 4,096 組雙聲道樣本比對。
+- Chromium 實測，DualCut 在 1.2 秒分割後保留片長。從 0.9 秒播到約 1.57 秒，跨過切點沒有重新定位。AutoCut 每 0.3 秒一個連續鏡頭，跨過三個切點同樣沒有重新定位。
+- 刻意在第 9 幀阻塞 180 毫秒。快剪使用 62 秒的合成素材，從片頭輸出 MP4 約 58.99 秒，WebM 約 58.97 秒。兩者均為 720×1280，預期與實際均有 1,769 幀。相對首幀的時間戳與 30 FPS 網格差異分別為 0 與最多約 0.34 毫秒。從第 60 秒快剪剩餘約 1.97 秒，靜音後無音軌。
+- 短片另解碼檢查移動白條，WebM 每隔 0.2 秒取樣七次，寬度從 12 像素逐次增加至 132 像素。四個節拍的 0.2 秒轉場保留 60 幀，顏色依序紅、綠、紅、綠。取消重試及變速保留原音的即時錄製路徑也通過。
+- 分析使用模擬音量曲線，輸出測試使用無聲音軌。以上數字只代表測試素材，尚未驗證使用者的實際拍攝檔、裝置或主觀聽感。
+
+## 2026-12-24 原版即時錄製基準
 
 Node.js 26.15.0、Playwright 1.66.0、Chromium 160 無頭模式。短片及長片皆分別驗證 WebM 和 MP4。下列秒數是測試讀回值，錄製速度和封裝可能造成些微差異。
 

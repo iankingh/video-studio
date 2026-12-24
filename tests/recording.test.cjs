@@ -70,3 +70,28 @@ test('startup failure, early stop and empty output all reject', async t => {
   await assert.rejects(empty);
   assert.equal(clock.stopped, 3);
 });
+
+test('mixing across packet and output block boundaries keeps every sample', async () => {
+  const { mixShot } = await import('../public/assets/frame-export.mjs');
+  const signal = new AbortController().signal;
+  const block = (length, value) => {
+    const channels = [0, 1].map(() => new Float32Array(length).fill(value));
+    return { length, numberOfChannels: 2, sampleRate: 48000, duration: length / 48000,
+      getChannelData: channel => channels[channel] };
+  };
+  async function* packets() {
+    for (let i = 0; i < 4; i++) {
+      yield { timestamp: Math.round(i * 1024 / 48) / 1000, buffer: block(1024, i + 1) };
+    }
+  }
+  const shot = { start: 0, end: 4096 / 48000, offset: 0, volume: .125, media: { origin: 0 }, packets: packets() };
+  for (const [pos, length] of [[0, 1500], [1500, 2596]]) {
+    const output = block(length, 0);
+    await mixShot(shot, output, pos / 48000, signal);
+    for (let i = 0; i < length; i++) {
+      const value = .125 * (1 + Math.floor((i + pos) / 1024));
+      assert.equal(output.getChannelData(0)[i], value);
+      assert.equal(output.getChannelData(1)[i], value);
+    }
+  }
+});

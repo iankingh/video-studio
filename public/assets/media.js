@@ -34,3 +34,27 @@ async function videoDuration(video) {
   }
   return end > 0 && end < 1e9 ? end : 0;
 }
+
+// Ignore short decoder startup jitter. Seeking again on every late animation
+// frame can keep a long-GOP video in a permanent cycle of seeking.
+const playbackDrift = new WeakMap();
+function playAt(media, target, rate = 1) {
+  if (media.playbackRate !== rate) media.playbackRate = rate;
+  const drift = Math.abs(media.currentTime - target) / rate;
+  if (media.paused) {
+    playbackDrift.delete(media);
+    if (!media.seeking && drift > .05) media.currentTime = target;
+    media.play().catch(() => {});
+  } else if (media.seeking || drift < .14) {
+    playbackDrift.delete(media);
+  } else {
+    const now = performance.now();
+    const since = playbackDrift.get(media) ?? now;
+    if (now - since >= 300 || drift > .6) {
+      media.currentTime = target;
+      playbackDrift.delete(media);
+    } else {
+      playbackDrift.set(media, since);
+    }
+  }
+}

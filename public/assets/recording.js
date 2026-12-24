@@ -1,3 +1,17 @@
+// Load codecs only when exporting. Unsupported formats retain the live path.
+async function tryFrameExport(options) {
+  if (!window.VideoEncoder || !window.VideoDecoder) return null;
+  try {
+    const { encodeTimeline } = await import('./frame-export.mjs');
+    options.signal.throwIfAborted();
+    return await encodeTimeline(options);
+  } catch (error) {
+    options.signal.throwIfAborted();
+    console.warn('逐幀編碼不可用，改用即時錄製', error);
+    return null;
+  }
+}
+
 // Only the canvas tracks belong to this job. The audio destination is reused.
 function recordCanvas({ canvas, fps, audio, mime, bitrate, duration, frame, signal }) {
   return new Promise((resolve, reject) => {

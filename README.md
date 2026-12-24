@@ -21,7 +21,12 @@
 1. 先用內建範例試玩，或匯入裝置上的影片。建議使用桌面版 Chrome 或 Edge。
 2. 需要串接多項處理時，可先用 AutoCut 自動去靜音或抓高光並下載，再匯入 DualCut 加字幕配樂或 PrivacyBlur 遮蔽隱私。離開頁面前請先下載成果，編輯狀態不會自動儲存。
 3. 在 PrivacyBlur 啟用自動人臉模糊時，請先掃描全片，確認各個人物軌道的狀態。若只需要手動畫框，可關閉自動模糊。
-4. 匯出時請保持分頁在前景。輸出為 MP4 或 WebM，取決於瀏覽器的 MediaRecorder 編碼支援。長影片及高解析度影片需要較多記憶體。
+4. DualCut 和 AutoCut 會優先逐幀匯出 MP4 或 WebM。遇到瀏覽器不支援的格式、多聲道或須維持原音音高的變速片段時，會改用即時錄製。看到「相容模式」時請保持分頁在前景。長影片及高解析度影片需要較多記憶體。
+
+### 保持動作與聲音連續
+
+- 表演、舞蹈等連續畫面可以用 DualCut 選定起訖。分割後預設直接銜接，想疊化時可在轉場選單調整。
+- AutoCut 預設保留短於 0.85 秒的停頓，語音前後各留 0.24 秒。精華片段預設 4.8 秒，按原片順序時會合併相隔 0.4 秒內的相鄰高光。音樂卡點預設每 4 拍切換，素材會依序使用。
 
 **分享前請檢查匯出的整段影片。** 自動偵測可能漏掉側臉、快速移動的人物或短暫出現的畫面。必要時加上手動色塊。原音可能包含個人資訊，可在匯出設定中關閉保留原音。
 
@@ -52,6 +57,7 @@ GitHub Pages 透過 [`.github/workflows/pages.yml`](.github/workflows/pages.yml)
 
 下列瀏覽器資源與授權文件存放在 [public/assets/vendor](public/assets/vendor/)。
 
+- Mediabunny 1.66.8 逐幀讀寫媒體，使用 npm 套件內未修改的 `dist/bundles/mediabunny.min.mjs`。見 [MPL 2.0 授權](public/assets/vendor/mediabunny.txt)與[對應版本原始碼封裝檔](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz)。
 - Tailwind CSS 3.4.17 編譯樣式與 Lucide 0.460.0 圖示，見 [Tailwind 授權](public/assets/vendor/tailwindcss.txt) 和 [Lucide 授權](public/assets/vendor/lucide.txt)。
 - ONNX Runtime Web 1.17.3 的單執行緒 WASM 與 [OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) 模型，見 [ONNX Runtime 授權](public/assets/vendor/ort.txt)、[第三方聲明](public/assets/vendor/ort-notices.txt) 和 [YuNet 授權](public/assets/vendor/yunet.txt)。
 - 備用引擎採用 TensorFlow.js 4.22.0、@tensorflow-models/blazeface 0.1.0 與 [BlazeFace 模型](https://tfhub.dev/tensorflow/tfjs-model/blazeface/1/default/1)，見 [Apache 2.0](public/assets/vendor/apache-2.0.txt)。

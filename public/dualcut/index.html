@@ -542,8 +542,8 @@
               </label>
               <select id="selectTransition"
                 class="bg-studio-bg border border-studio-border rounded-md px-2.5 py-1 text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
-                <option value="none">直接硬切 (無轉場)</option>
-                <option value="crossfade" selected>疊化淡入淡出</option>
+                <option value="none" selected>直接硬切 (無轉場)</option>
+                <option value="crossfade">疊化淡入淡出</option>
                 <option value="fadeblack">黑幕轉場</option>
                 <option value="slide">向左滑動切換</option>
                 <option value="zoom">縮放淡入</option>
@@ -846,7 +846,7 @@
           gainNode: null
         },
         mergeMode: 'concat', // 'concat' | 'sideBySide' | 'topBottom' | 'pip' | 'grid'
-        transition: 'crossfade', // 'none' | 'crossfade' | 'fadeblack' | 'slide' | 'zoom'
+        transition: 'none', // 'none' | 'crossfade' | 'fadeblack' | 'slide' | 'zoom'
         transitionDuration: 0.6,
         width: 1280,
         height: 720,
@@ -1139,7 +1139,11 @@
             if (overlap > 0) {
               transitions.push({ fromIdx: i - 1, toIdx: i, start: tStart, end: cursor, dur: overlap });
             }
-            segments.push({ clip, index: i, tStart, tEnd, dur });
+            // Splitting a take without removing frames should not restart its decoder.
+            const prev = segments.at(-1);
+            const joined = prev && !overlap && prev.clip.url === clip.url &&
+              prev.clip.speed === clip.speed && Math.abs(prev.clip.end - clip.start) < .00001;
+            segments.push({ clip, player: joined ? prev.player : clip, index: i, tStart, tEnd, dur });
             cursor = tEnd;
           }
           return { segments, transitions, totalDur: cursor };
@@ -1150,7 +1154,7 @@
           const segments = state.clips.map((clip, index) => {
             const dur = getClipPlayDuration(clip);
             if (index < maxVisible && dur > maxDur) maxDur = dur;
-            return { clip, index, tStart: 0, tEnd: dur, dur };
+            return { clip, player: clip, index, tStart: 0, tEnd: dur, dur };
           });
           return { segments, transitions: [], totalDur: maxDur };
         }
@@ -1269,7 +1273,7 @@
           const clip = {
             id: nextClipUid++,
             name: (customNames && customNames[idx]) || file.name || `影片 ${state.clips.length + 1}`,
-            url,
+            url, file,
             duration: dur,
             videoWidth: video.videoWidth || 1280,
             videoHeight: video.videoHeight || 720,
@@ -1503,6 +1507,7 @@
           if (prevUrl) URL.revokeObjectURL(prevUrl);
           state.bgm.loaded = true;
           state.bgm.url = url;
+          state.bgm.file = file;
           state.bgm.name = name;
           updateAllUI();
           showToast(`已載入背景音樂：${state.bgm.name}`, 'success');
@@ -1524,6 +1529,7 @@
             els.bgmAudioEl.load();
             state.bgm.loaded = false;
             state.bgm.url = null;
+            state.bgm.file = null;
             state.bgm.name = '';
           }
           updateAllUI();
@@ -1546,6 +1552,7 @@
         els.bgmAudioEl.load();
         state.bgm.loaded = false;
         state.bgm.url = null;
+        state.bgm.file = null;
         state.bgm.name = '';
         updateAllUI();
         showToast('已移除背景音樂', 'info');
@@ -1769,12 +1776,14 @@
         return parts.length ? parts.join(' ') : 'none';
       }
 
-      function drawClipInRect(clip, rx, ry, rw, rh, alpha = 1, extraScale = 1) {
-        const video = clip.videoEl;
+      function drawClipInRect(clip, rx, ry, rw, rh, alpha = 1, extraScale = 1, player = clip) {
+        const video = exportFrames ? exportFrames.get(clip.videoEl) : (state.isPlaying || state.isExporting ? player : clip).videoEl;
         if (!video || video.readyState < 2) return;
+        const width = video.videoWidth || video.width;
+        const height = video.videoHeight || video.height;
         const rot90 = (clip.rotate === 90 || clip.rotate === 270);
-        const vw = rot90 ? (video.videoHeight || 9) : (video.videoWidth || 16);
-        const vh = rot90 ? (video.videoWidth || 16) : (video.videoHeight || 9);
+        const vw = rot90 ? height : width;
+        const vh = rot90 ? width : height;
         const videoRatio = vw / vh;
         const boxRatio = rw / rh;
 
@@ -1940,24 +1949,24 @@
               drawClipInRect(segB.clip, 0, 0, W, H, 1);
             }
           } else {
-            const seg = layout.segments.find(s => t >= s.tStart && t <= s.tEnd) || layout.segments[layout.segments.length - 1];
-            if (seg) drawClipInRect(seg.clip, 0, 0, W, H, 1);
+            const seg = layout.segments.find(s => t >= s.tStart && t < s.tEnd) || layout.segments[layout.segments.length - 1];
+            if (seg) drawClipInRect(seg.clip, 0, 0, W, H, 1, 1, seg.player);
           }
         } else if (state.mergeMode === 'sideBySide') {
           const halfW = Math.floor(W / 2);
-          if (layout.segments[0] && t <= layout.segments[0].tEnd) drawClipInRect(layout.segments[0].clip, 0, 0, halfW, H, 1);
-          if (layout.segments[1] && t <= layout.segments[1].tEnd) drawClipInRect(layout.segments[1].clip, halfW, 0, W - halfW, H, 1);
+          if (layout.segments[0] && t < layout.segments[0].tEnd) drawClipInRect(layout.segments[0].clip, 0, 0, halfW, H, 1);
+          if (layout.segments[1] && t < layout.segments[1].tEnd) drawClipInRect(layout.segments[1].clip, halfW, 0, W - halfW, H, 1);
           ctx.fillStyle = 'rgba(255,255,255,0.2)';
           ctx.fillRect(halfW - 1, 0, 2, H);
         } else if (state.mergeMode === 'topBottom') {
           const halfH = Math.floor(H / 2);
-          if (layout.segments[0] && t <= layout.segments[0].tEnd) drawClipInRect(layout.segments[0].clip, 0, 0, W, halfH, 1);
-          if (layout.segments[1] && t <= layout.segments[1].tEnd) drawClipInRect(layout.segments[1].clip, 0, halfH, W, H - halfH, 1);
+          if (layout.segments[0] && t < layout.segments[0].tEnd) drawClipInRect(layout.segments[0].clip, 0, 0, W, halfH, 1);
+          if (layout.segments[1] && t < layout.segments[1].tEnd) drawClipInRect(layout.segments[1].clip, 0, halfH, W, H - halfH, 1);
           ctx.fillStyle = 'rgba(255,255,255,0.2)';
           ctx.fillRect(0, halfH - 1, W, 2);
         } else if (state.mergeMode === 'pip') {
-          if (layout.segments[0] && t <= layout.segments[0].tEnd) drawClipInRect(layout.segments[0].clip, 0, 0, W, H, 1);
-          if (layout.segments[1] && t <= layout.segments[1].tEnd) {
+          if (layout.segments[0] && t < layout.segments[0].tEnd) drawClipInRect(layout.segments[0].clip, 0, 0, W, H, 1);
+          if (layout.segments[1] && t < layout.segments[1].tEnd) {
             const pipW = Math.round(W * 0.34);
             const pipH = Math.round(H * 0.34);
             const pad = Math.round(W * 0.03);
@@ -1981,7 +1990,7 @@
           ];
           rects.forEach((r, idx) => {
             const seg = layout.segments[idx];
-            if (seg && t <= seg.tEnd) drawClipInRect(seg.clip, r[0], r[1], r[2], r[3], 1);
+            if (seg && t < seg.tEnd) drawClipInRect(seg.clip, r[0], r[1], r[2], r[3], 1);
           });
           ctx.fillStyle = 'rgba(255,255,255,0.2)';
           ctx.fillRect(hw - 1, 0, 2, H);
@@ -2018,47 +2027,31 @@
           ? layout.transitions.find(tr => t >= tr.start && t <= tr.end)
           : null;
 
-        layout.segments.forEach(seg => {
-          const clip = seg.clip;
-          let shouldPlay = false;
-          let targetTime = clip.start;
-          let gainVal = muted || clip.muted ? 0 : clip.volume;
-
-          if (state.mergeMode === 'concat') {
-            if (t >= seg.tStart && t < seg.tEnd) {
-              shouldPlay = true;
-              targetTime = clip.start + (t - seg.tStart) * clip.speed;
-              if (activeTrans) {
-                const p = Math.max(0, Math.min(1, (t - activeTrans.start) / activeTrans.dur));
-                if (seg.index === activeTrans.fromIdx) gainVal *= (1 - p);
-                else if (seg.index === activeTrans.toIdx) gainVal *= p;
-              }
-            }
-          } else {
-            const maxVisible = state.mergeMode === 'grid' ? 4 : 2;
-            if (seg.index < maxVisible && t < seg.tEnd) {
-              shouldPlay = true;
-              targetTime = clip.start + t * clip.speed;
-            }
+        const active = new Set();
+        const visible = state.mergeMode === 'concat' ? layout.segments.length : state.mergeMode === 'grid' ? 4 : 2;
+        for (const seg of layout.segments) {
+          if (seg.index >= visible || t < seg.tStart || t >= seg.tEnd) continue;
+          const { clip, player } = seg;
+          active.add(player);
+          const target = clip.start + (t - seg.tStart) * clip.speed;
+          let gain = muted || clip.muted ? 0 : clip.volume;
+          if (activeTrans) {
+            const p = Math.max(0, Math.min(1, (t - activeTrans.start) / activeTrans.dur));
+            if (seg.index === activeTrans.fromIdx) gain *= 1 - p;
+            else if (seg.index === activeTrans.toIdx) gain *= p;
           }
-
+          if (player.gainNode && audioCtx) player.gainNode.gain.setTargetAtTime(gain, audioCtx.currentTime, .01);
+          else player.videoEl.volume = Math.max(0, Math.min(1, gain));
+          playAt(player.videoEl, Math.min(clip.end, target), clip.speed);
+        }
+        for (const { clip, player, tStart } of layout.segments) {
+          if (active.has(clip)) continue;
           const v = clip.videoEl;
-          if (clip.gainNode && audioCtx) {
-            clip.gainNode.gain.setTargetAtTime(shouldPlay ? gainVal : 0, audioCtx.currentTime, 0.02);
-          } else {
-            v.volume = Math.max(0, Math.min(1, shouldPlay ? gainVal : 0));
+          if (!v.paused) v.pause();
+          if (player === clip && t < tStart && tStart - t < 1.2 && !v.seeking && Math.abs(v.currentTime - clip.start) > .015) {
+            v.currentTime = clip.start;
           }
-
-          if (shouldPlay) {
-            if (v.playbackRate !== clip.speed) v.playbackRate = clip.speed;
-            if (Math.abs(v.currentTime - targetTime) > 0.25) {
-              v.currentTime = Math.max(clip.start, Math.min(clip.end, targetTime));
-            }
-            if (v.paused) v.play().catch(() => {});
-          } else {
-            if (!v.paused) v.pause();
-          }
-        });
+        }
 
         // Sync BGM
         if (!muted && state.bgm.loaded) {
@@ -2071,32 +2064,46 @@
           }
           const bgmDur = isFinite(bgm.duration) && bgm.duration > 0 ? bgm.duration : 0;
           const targetBgm = bgmDur > 0 ? (state.bgm.loop ? (t % bgmDur) : Math.min(t, bgmDur)) : t;
-          if (bgmDur > 0 && Math.abs(bgm.currentTime - targetBgm) > 0.35) {
-            bgm.currentTime = targetBgm;
-          }
-          if (bgm.paused && (state.bgm.loop || t < bgmDur)) {
-            bgm.play().catch(() => {});
-          }
+          if (state.bgm.loop || t < bgmDur) playAt(bgm, targetBgm);
+          else if (!bgm.paused) bgm.pause();
         }
       }
 
-      function startPlayback() {
+      let previewController = null;
+      async function startPlayback() {
+        if (state.isPlaying || state.isExporting) return;
         const layout = computeTimelineLayout();
         if (layout.totalDur <= 0) {
           showToast('請先新增至少 1 部影片', 'info');
           return;
         }
-        ensureAudioContext();
         if (state.currentTime >= layout.totalDur - 0.05) state.currentTime = 0;
-
         state.isPlaying = true;
-        state.lastFrameTs = performance.now();
         updatePlayButtonUI();
+        previewController = new AbortController();
+        const { signal } = previewController;
+        try {
+          await ensureAudioContext();
+          const t = state.currentTime;
+          const visible = state.mergeMode === 'concat' ? layout.segments.length : state.mergeMode === 'grid' ? 4 : 2;
+          const seeks = layout.segments.slice(0, visible).filter(s => t >= s.tStart && t < s.tEnd)
+            .map(s => seekForExport(s.player.videoEl, s.clip.start + (t - s.tStart) * s.clip.speed, signal));
+          const length = els.bgmAudioEl.duration;
+          if (state.bgm.loaded && length > 0 && (state.bgm.loop || t < length)) {
+            seeks.push(seekForExport(els.bgmAudioEl, t % length, signal));
+          }
+          await Promise.all(seeks);
+          signal.throwIfAborted();
+        } catch (e) {
+          if (!signal.aborted) { pausePlayback(); showToast(e.message, 'error'); }
+          return;
+        }
+        state.lastFrameTs = performance.now();
         syncMediaPlayback(state.currentTime, layout);
 
         function tick(now) {
           if (!state.isPlaying) return;
-          const dt = Math.min(0.1, (now - state.lastFrameTs) / 1000);
+          const dt = Math.max(0, (now - state.lastFrameTs) / 1000);
           state.lastFrameTs = now;
           state.currentTime += dt;
 
@@ -2120,6 +2127,8 @@
       }
 
       function pausePlayback() {
+        previewController?.abort();
+        previewController = null;
         state.isPlaying = false;
         if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
         state.clips.forEach(c => { if (c.videoEl) c.videoEl.pause(); });
@@ -2149,6 +2158,7 @@
       }
 
       let exportController = null;
+      let exportFrames = null;
 
       async function startExport(shortsStart = null) {
         if (state.isExporting) return;
@@ -2168,38 +2178,60 @@
         openModal(shorts ? '正在匯出 Shorts…' : '正在合併影片…',
           `${formatTime(start)} → ${formatTime(start + duration)} · ${muted ? '靜音' : '沿用時間軸音訊'} · 請保持分頁在前景`, true);
         try {
-          await ensureAudioContext();
-          signal.throwIfAborted();
-          const seeks = layout.segments.map(({ clip, tStart }) => {
-            const target = Math.min(clip.end, clip.start + Math.max(0, start - tStart) * clip.speed);
-            return seekForExport(clip.videoEl, target, signal);
-          });
-          if (!muted && state.bgm.loaded && els.bgmAudioEl.duration > 0) {
-            const length = els.bgmAudioEl.duration;
-            seeks.push(seekForExport(els.bgmAudioEl, state.bgm.loop ? start % length : Math.min(length, start), signal));
-          }
-          await Promise.all(seeks);
-          signal.throwIfAborted();
           // Use the existing composition and fit controls, without overwriting export preferences.
           if (shorts && state.width > state.height) {
             canvas.width = state.height;
             canvas.height = state.width;
           }
-          renderCanvasComposition(start, layout);
-          const blob = await recordCanvas({
-            canvas, fps: state.fps, audio: muted ? null : exportAudioDest?.stream,
-            mime: bestCodec.mime, bitrate: Math.max(canvas.width, canvas.height) >= 1920 ? 8000000 : 4500000,
-            // Reserve 50 ms for the last encoded packet, then verify the finished file.
-            duration: shorts ? Math.min(58.95, duration) : duration, signal,
-            frame(elapsed) {
-              state.currentTime = start + elapsed;
-              syncMediaPlayback(state.currentTime, layout, muted);
-              renderCanvasComposition(state.currentTime, layout);
-              updateTimeDisplay(layout);
-              updateModalProgress(Math.floor(100 * elapsed / duration), `${formatShortTime(elapsed)} / ${formatShortTime(duration)}`);
-            }
+          const limit = state.mergeMode === 'concat' ? layout.segments.length : state.mergeMode === 'grid' ? 4 : 2;
+          const concat = state.mergeMode === 'concat';
+          const shots = layout.segments.slice(0, limit).map(({ clip, player, index, tStart, tEnd }) => ({
+            key: clip.videoEl, file: clip.file, start: tStart, end: tEnd, offset: clip.start,
+            rate: clip.speed, volume: clip.muted ? 0 : clip.volume,
+            fadeIn: layout.transitions.find(tr => tr.toIdx === index)?.dur || (concat && index > 0 && player === clip ? .005 : 0),
+            fadeOut: layout.transitions.find(tr => tr.fromIdx === index)?.dur || (concat && index + 1 < limit && layout.segments[index + 1].player !== player ? .005 : 0)
+          }));
+          let blob = await tryFrameExport({
+            canvas, fps: state.fps, mime: bestCodec.mime, bitrate: Math.max(canvas.width, canvas.height) >= 1920 ? 10000000 : 6000000,
+            start, duration: shorts ? Math.min(58.95, duration) : duration, shots, signal, muted,
+            bgm: state.bgm.loaded ? { ...state.bgm, duration: els.bgmAudioEl.duration } : null,
+            draw(t, frames) {
+              exportFrames = frames;
+              try { renderCanvasComposition(t, layout); } finally { exportFrames = null; }
+            },
+            progress: pct => updateModalProgress(pct, '逐幀匯出中')
           });
-          pausePlayback();
+          signal.throwIfAborted();
+          if (!blob) {
+            els.modalDesc.textContent = '相容模式 · 即時錄製，請保持分頁在前景';
+            await ensureAudioContext();
+            signal.throwIfAborted();
+            const seeks = layout.segments.slice(0, limit).filter(s => s.clip === s.player).map(({ clip, tStart }) => {
+              const target = Math.min(clip.duration - .001, clip.start + Math.max(0, start - tStart) * clip.speed);
+              return seekForExport(clip.videoEl, target, signal);
+            });
+            if (!muted && state.bgm.loaded && els.bgmAudioEl.duration > 0) {
+              const length = els.bgmAudioEl.duration;
+              seeks.push(seekForExport(els.bgmAudioEl, state.bgm.loop ? start % length : Math.min(length, start), signal));
+            }
+            await Promise.all(seeks);
+            signal.throwIfAborted();
+            renderCanvasComposition(start, layout);
+            blob = await recordCanvas({
+              canvas, fps: state.fps, audio: muted ? null : exportAudioDest?.stream,
+              mime: bestCodec.mime, bitrate: Math.max(canvas.width, canvas.height) >= 1920 ? 8000000 : 4500000,
+              // Reserve 50 ms for the last encoded packet, then verify the finished file.
+              duration: shorts ? Math.min(58.95, duration) : duration, signal,
+              frame(elapsed) {
+                state.currentTime = start + elapsed;
+                syncMediaPlayback(state.currentTime, layout, muted);
+                renderCanvasComposition(state.currentTime, layout);
+                updateTimeDisplay(layout);
+                updateModalProgress(Math.floor(100 * elapsed / duration), `${formatShortTime(elapsed)} / ${formatShortTime(duration)}`);
+              }
+            });
+            pausePlayback();
+          }
           const outputDuration = shorts ? await recordedDuration(blob) : duration;
           signal.throwIfAborted();
           if (shorts && (!outputDuration || outputDuration > 59 || outputDuration < duration - .35)) {

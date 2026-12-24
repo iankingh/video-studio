@@ -58,3 +58,16 @@ test('fractional beats do not turn a supported fade into a hard cut', () => {
   assert.ok(items.slice(1).every(it => it.overlapIn === .4 && it.rate === 1));
   assert.ok(Math.abs(totalDur - 12) < 1e-6);
 });
+
+test('adjacent source frames stay on the same decoder with no gain dip', () => {
+  const shots = [shot(0, 1, 0), shot(1, 1, 1), shot(2, 1, 3), shot(3, 1, 4)];
+  const { items } = cutLayout(shots, 0, false);
+  assert.deepEqual(items.map(i => i.deck), [0, 0, 1, 1]);
+  assert.deepEqual(items.map(i => i.continuous), [false, true, false, true]);
+  assert.deepEqual(items.map(i => i.continuesOut), [true, false, true, false]);
+  shots[1].sourceId = 2;
+  assert.equal(cutLayout(shots, 0, false).items[1].continuous, false);
+  const fade = cutLayout(shots, .2, false).items;
+  assert.equal(fade[2].overlapOut, fade[3].overlapIn);
+  assert.notEqual(fade[2].deck, fade[3].deck);
+});

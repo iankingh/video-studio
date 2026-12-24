@@ -16,6 +16,7 @@ async function open(browser, tool, hooks) {
       MediaRecorder.isTypeSupported = type => !/^video\/mp4/i.test(type) && supports(type);
     });
   }
+  page.on('console', msg => { if (msg.text().includes('逐幀編碼不可用')) console.warn(msg.text()); });
   page.on('pageerror', err => { errors.push(err.message); console.error(err); });
   // Serve only local assets and expose the editor closure only in this test page.
   await page.route('**/*', async route => {
@@ -32,23 +33,43 @@ async function open(browser, tool, hooks) {
   });
   await page.goto(origin + '/' + tool + '/');
   await page.evaluate(() => window.editor().state.mode);
+  if (tool !== 'privacyblur') await page.evaluate(() => {
+    const encode = window.tryFrameExport;
+    window.tryFrameExport = async options => {
+      const original = options.draw;
+      let count = 0;
+      options.draw = (t, frames) => {
+        // Simulate an expensive frame. An elapsed-time recorder would skip several frames here.
+        if (count++ === 8) {
+          const until = performance.now() + 180;
+          while (performance.now() < until) {}
+        }
+        original(t, frames);
+      };
+      const blob = await encode(options);
+      window.lastFrameExport = blob && { count, fps: options.fps, duration: options.duration };
+      return blob;
+    };
+  });
   return page;
 }
 
 async function makeClip(page, ms) {
-  return Buffer.from(await page.evaluate(async duration => {
+  return Buffer.from(await page.evaluate(async ({ duration, mp4 }) => {
     const canvas = document.createElement('canvas');
     canvas.width = 180;
     canvas.height = 320;
     const ctx = canvas.getContext('2d');
     const stream = canvas.captureStream(24);
     const ac = new AudioContext();
-    const osc = ac.createOscillator();
     const dest = ac.createMediaStreamDestination();
-    osc.connect(dest);
-    osc.start();
+    const silence = ac.createBufferSource();
+    silence.buffer = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    silence.loop = true;
+    silence.connect(dest);
+    silence.start();
     stream.addTrack(dest.stream.getAudioTracks()[0]);
-    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8,opus' });
+    const recorder = new MediaRecorder(stream, { mimeType: mp4 ? 'video/mp4' : 'video/webm;codecs=vp8,opus' });
     const chunks = [];
     recorder.ondataavailable = e => chunks.push(e.data);
     const done = new Promise(resolve => { recorder.onstop = resolve; });
@@ -70,7 +91,7 @@ async function makeClip(page, ms) {
     await ac.close();
     stream.getTracks().forEach(t => t.stop());
     return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));
-  }, ms));
+  }, { duration: ms, mp4: !!process.env.MP4_INPUT }));
 }
 
 async function probe(page, at = 0) {
@@ -106,13 +127,57 @@ async function probe(page, at = 0) {
   return result;
 }
 
+function silentTrack() {
+  const buffer = Buffer.alloc(44 + 12 * 48000 * 2);
+  buffer.write('RIFF'); buffer.write('WAVEfmt ', 8); buffer.write('data', 36);
+  for (const [at, n] of [[4, buffer.length - 8], [16, 16], [24, 48000], [28, 96000], [40, buffer.length - 44]]) {
+    buffer.writeUInt32LE(n, at);
+  }
+  for (const [at, n] of [[20, 1], [22, 1], [32, 2], [34, 16]]) buffer.writeUInt16LE(n, at);
+  return { name: 'silent.wav', mimeType: 'audio/wav', buffer };
+}
+
+async function verifyFrames(page, expected) {
+  const result = await page.evaluate(async () => {
+    const job = window.lastFrameExport;
+    if (!job) throw Error('Unexpected real-time fallback');
+    const { Input, ALL_FORMATS, BlobSource, EncodedPacketSink, CanvasSink } = await import('../assets/vendor/mediabunny.min.mjs');
+    const blob = await (await fetch(editor().state.exportedUrl)).blob();
+    const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+    const track = await input.getPrimaryVideoTrack();
+    const times = [];
+    for await (const packet of new EncodedPacketSink(track).packets()) times.push(packet.timestamp);
+    times.sort((a,b) => a-b);
+    // The white bar grows 100 source pixels per second for the first 1.8s.
+    // Decode the actual Shorts file to catch freezes even with perfect timestamps.
+    const motion = [];
+    if (editor().state.clips && editor().state.clips.length === 1) {
+      const sink = new CanvasSink(track, { width: 180, height: 320, fit: 'fill', poolSize: 1 });
+      for await (const frame of sink.canvasesAtTimestamps([.15, .35, .55, .75, .95, 1.15, 1.35])) {
+        const row = frame.canvas.getContext('2d').getImageData(0, 15, 180, 1).data;
+        let width = 0;
+        for (let j = 0; j < row.length; j += 4) if (row[j] > 190 && row[j+1] > 190) width++;
+        motion.push(width);
+      }
+    }
+    input.dispose();
+    return { ...job, actual: times.length, motion,
+      jitter: Math.max(...times.map((ts, i) => Math.abs(ts - times[0] - i / job.fps))) };
+  });
+  console.log('Frame timing after 180ms stall', result);
+  assert.equal(result.actual, expected ?? Math.ceil(result.duration * result.fps - 1e-6));
+  assert.equal(result.count, result.actual);
+  assert.ok(result.motion.every((width, i) => i === 0 || width > result.motion[i - 1]));
+  assert.ok(result.jitter <= .0011);
+}
+
 async function checkDual(page, file) {
   await page.setInputFiles('#fileInputMulti', file);
   await page.waitForFunction(() => !document.querySelector('#shortsHead').disabled);
   const offset = long ? 60 : 1.2;
   await page.evaluate(t => editor().renderFrameAt(t), offset);
   if (!long) {
-    await page.evaluate(() => document.querySelector('#btnGenBgm').click());
+    await page.setInputFiles('#fileInputBgm', silentTrack());
     await page.waitForFunction(() => editor().state.bgm.loaded);
   }
   await page.check('#shortsMute');
@@ -134,6 +199,7 @@ async function checkDual(page, file) {
   assert.ok(full.rgb[0] > full.rgb[1]);
   assert.ok(full.duration <= 59 && full.duration > Math.min(59, file.seconds) - .35);
   assert.equal(full.width / full.height, 9 / 16);
+  await verifyFrames(page);
   await page.click('#btnCloseModal');
   await page.click('#btnExport');
   await page.click('#btnCancelModal');
@@ -156,13 +222,40 @@ async function checkDual(page, file) {
     console.log('Shorts 2x near end', fast);
     assert.ok(fast.duration < .55 && fast.duration > .1);
     assert.equal(fast.audio, 0);
+    await page.click('#btnCloseModal');
+    await page.selectOption('#selectSpeed', '1');
+    const split = await page.evaluate(async () => {
+      const { state, renderFrameAt, startPlayback, pausePlayback, computeTimelineLayout, splitAtPlayhead } = editor();
+      renderFrameAt(1.2);
+      splitAtPlayhead();
+      renderFrameAt(.9);
+      await startPlayback();
+      const video = state.clips[0].videoEl;
+      let jumps = 0;
+      video.addEventListener('seeking', () => jumps++);
+      await new Promise(resolve => setTimeout(resolve, 670));
+      const info = { time: video.currentTime, timeline: state.currentTime, paused: video.paused,
+        total: computeTimelineLayout().totalDur, original: state.clips[0].duration, jumps };
+      pausePlayback();
+      return info;
+    });
+    console.log('DualCut split playback', split);
+    assert.equal(split.jumps, 0);
+    assert.ok(!split.paused && split.time > 1.2 && Math.abs(split.timeline - split.time) < .15);
+    assert.ok(Math.abs(split.total - split.original) < .001);
+    await page.click('#btnExport');
+    await page.waitForFunction(() => !editor().state.isExporting);
+    await verifyFrames(page);
+    const joined = await probe(page, 1.45);
+    assert.ok(joined.rgb[1] > joined.rgb[0]);
+    assert.equal(joined.audio, 1);
   }
 }
 
 async function main() {
   const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
   try {
-    const dual = await open(browser, 'dualcut', 'renderFrameAt');
+    const dual = await open(browser, 'dualcut', 'renderFrameAt, startPlayback, pausePlayback, computeTimelineLayout, splitAtPlayhead');
     const seconds = long ? 62 : 3;
     for (const width of [390, 1440]) {
       await dual.setViewportSize({ width, height: 900 });
@@ -171,7 +264,9 @@ async function main() {
       if (process.env.SHOTS) await dual.locator('.shorts-tools').screenshot({ path: path.join(process.env.SHOTS, 'shorts-' + width + '.png') });
     }
     const buffer = await makeClip(dual, seconds * 1000);
-    const file = { name: 'fixture.webm', mimeType: 'video/webm', buffer, seconds };
+    console.log('Fixture size', buffer.length);
+    const ext = process.env.MP4_INPUT ? 'mp4' : 'webm';
+    const file = { name: 'fixture.' + ext, mimeType: 'video/' + ext, buffer, seconds };
     await checkDual(dual, file);
     await dual.close();
     if (!long) await checkOtherEditors(browser, file);
@@ -182,7 +277,7 @@ main().catch(err => { console.error(err); process.exitCode = 1; });
 
 async function checkOtherEditors(browser, file) {
   const auto = await open(browser, 'autocut',
-    'updateAllUI, getCutTimelineLayout, runAnalysisWorkflow, analyzeSourceAudio, renderPreviewAt, startPlayback, pausePlayback');
+    'computeBeatSyncSegments, computeSilenceSegments, computeHighlightSegments, updateAllUI, getCutTimelineLayout, runAnalysisWorkflow, analyzeSourceAudio, renderPreviewAt, startPlayback, pausePlayback');
   await auto.setInputFiles('#fileInputVideos', file);
   await auto.waitForFunction(() => editor().state.sources.length);
   const cancelled = await auto.evaluate(async () => {
@@ -195,8 +290,50 @@ async function checkOtherEditors(browser, file) {
     return state.segments === old && !state.isAnalyzing;
   });
   assert.ok(cancelled);
+  const editing = await auto.evaluate(() => {
+    const { state, computeSilenceSegments, computeHighlightSegments, computeBeatSyncSegments } = editor();
+    const db = Array(250).fill(-20);
+    // Bridge a natural pause, remove a long gap, preserve the short word after it.
+    db.fill(-60, 48, 78);
+    db.fill(-60, 135, 210);
+    db.fill(-60, 220);
+    const speech = computeSilenceSegments({ hasAudio: true, duration: 5, audioDb: db, audioStepSec: .02 });
+    const highlights = computeHighlightSegments({ hasAudio: true, duration: 24, audioStepSec: .1,
+      audioEnergy: Array(240).fill(1) });
+    const original = state.sources[0].duration;
+    state.sources[0].duration = 16;
+    Object.assign(state.bgm, { loaded: true, duration: 12, beats: Array.from({length: 25}, (_, i) => i * .48) });
+    const beats = computeBeatSyncSegments();
+    state.sources[0].duration = original;
+    Object.assign(state.bgm, { loaded: false, duration: 0, beats: [] });
+    return { speech, highlights, beats };
+  });
+  assert.deepEqual(editing.speech.map(s => [s.start, s.end]), [[0, 2.94], [3.96, 4.64]]);
+  assert.equal(editing.highlights.length, 1);
+  assert.equal(editing.highlights[0].end, 9.6);
+  assert.ok(editing.beats.length > 3 && editing.beats.every((s, i, list) => !i || s.start === list[i-1].end));
+  assert.equal(editing.beats.at(-1).end, 12);
+  const scenes = await auto.evaluate(async () => {
+    const { state, updateAllUI, startPlayback, pausePlayback } = editor();
+    const src = state.sources[0];
+    state.segments = [0, .3, .6, .9, 1.2].map((start, i) => ({
+      id: i, sourceId: src.id, enabled: true, label: 'scene', start, end: start + .3
+    }));
+    state.currentTime = 0;
+    updateAllUI();
+    await startPlayback();
+    let seeks = 0;
+    src.decks[0].addEventListener('seeking', () => seeks++);
+    await new Promise(resolve => setTimeout(resolve, 1030));
+    const result = { seeks, time: src.decks[0].currentTime, paused: src.decks[0].paused };
+    pausePlayback();
+    return result;
+  });
+  console.log('AutoCut continuous scenes', scenes);
+  assert.equal(scenes.seeks, 0);
+  assert.ok(!scenes.paused && scenes.time > .9);
   await auto.click('#modeBtnBeatSync');
-  await auto.click('#btnGenBeatBgm');
+  await auto.setInputFiles('#fileInputBgm', silentTrack());
   await auto.waitForFunction(() => editor().state.bgm.loaded && editor().state.segments.length);
   await auto.selectOption('#selectTransition', '0.2');
   const timing = await auto.evaluate(() => {
@@ -256,6 +393,7 @@ async function checkOtherEditors(browser, file) {
   await auto.click('#btnExport');
   await auto.waitForFunction(() => !editor().state.isExporting);
   const fade = await probe(auto);
+  await verifyFrames(auto, 60);
   assert.ok(Math.abs(fade.duration - 2) < .2);
   const frames = await auto.evaluate(async () => {
     const video = document.createElement('video');

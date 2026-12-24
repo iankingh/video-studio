@@ -242,34 +242,34 @@
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs">
                 <label for="sliderSilenceDb" class="text-slate-300 font-medium">靜音門檻 (dBFS)</label>
-                <span id="valSilenceDb" class="font-mono text-amber-300 tabular-nums">-32 dB</span>
+                <span id="valSilenceDb" class="font-mono text-amber-300 tabular-nums">-36 dB</span>
               </div>
-              <input id="sliderSilenceDb" type="range" min="-55" max="-12" step="1" value="-32" class="w-full">
+              <input id="sliderSilenceDb" type="range" min="-55" max="-12" step="1" value="-36" class="w-full">
               <p class="text-[10px] text-slate-500">數值越高越積極刪減（例如 -26 dB）；環境雜音較大時可調高。</p>
             </div>
 
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs">
                 <label for="sliderMinSilence" class="text-slate-300 font-medium">最短靜音停頓</label>
-                <span id="valMinSilence" class="font-mono text-slate-200 tabular-nums">0.45 秒</span>
+                <span id="valMinSilence" class="font-mono text-slate-200 tabular-nums">0.85 秒</span>
               </div>
-              <input id="sliderMinSilence" type="range" min="0.15" max="2.0" step="0.05" value="0.45" class="w-full">
+              <input id="sliderMinSilence" type="range" min="0.15" max="2.0" step="0.05" value="0.85" class="w-full">
             </div>
 
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs">
                 <label for="sliderSilencePad" class="text-slate-300 font-medium">語音前後緩衝留白</label>
-                <span id="valSilencePad" class="font-mono text-slate-200 tabular-nums">0.12 秒</span>
+                <span id="valSilencePad" class="font-mono text-slate-200 tabular-nums">0.24 秒</span>
               </div>
-              <input id="sliderSilencePad" type="range" min="0" max="0.45" step="0.02" value="0.12" class="w-full">
+              <input id="sliderSilencePad" type="range" min="0" max="0.45" step="0.02" value="0.24" class="w-full">
             </div>
 
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs">
                 <label for="sliderMinSpeech" class="text-slate-300 font-medium">最短保留語音</label>
-                <span id="valMinSpeech" class="font-mono text-slate-200 tabular-nums">0.25 秒</span>
+                <span id="valMinSpeech" class="font-mono text-slate-200 tabular-nums">0.15 秒</span>
               </div>
-              <input id="sliderMinSpeech" type="range" min="0.10" max="1.20" step="0.05" value="0.25" class="w-full">
+              <input id="sliderMinSpeech" type="range" min="0.10" max="1.20" step="0.05" value="0.15" class="w-full">
             </div>
           </div>
         </div>
@@ -288,9 +288,9 @@
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs">
                 <label for="sliderHighlightClipLen" class="text-slate-300 font-medium">單段高光長度</label>
-                <span id="valHighlightClipLen" class="font-mono text-slate-200 tabular-nums">2.4 秒</span>
+                <span id="valHighlightClipLen" class="font-mono text-slate-200 tabular-nums">4.8 秒</span>
               </div>
-              <input id="sliderHighlightClipLen" type="range" min="1.0" max="8.0" step="0.2" value="2.4" class="w-full">
+              <input id="sliderHighlightClipLen" type="range" min="1.0" max="8.0" step="0.2" value="4.8" class="w-full">
             </div>
 
             <div class="space-y-1">
@@ -327,9 +327,9 @@
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs">
                 <label for="sliderMinScene" class="text-slate-300 font-medium">最短鏡頭長度</label>
-                <span id="valMinScene" class="font-mono text-slate-200 tabular-nums">1.2 秒</span>
+                <span id="valMinScene" class="font-mono text-slate-200 tabular-nums">2.5 秒</span>
               </div>
-              <input id="sliderMinScene" type="range" min="0.5" max="5.0" step="0.1" value="1.2" class="w-full accent-blue">
+              <input id="sliderMinScene" type="range" min="0.5" max="5.0" step="0.1" value="2.5" class="w-full accent-blue">
             </div>
           </div>
         </div>
@@ -367,8 +367,8 @@
               <select id="selectBeatEvery"
                 class="bg-studio-bg border border-studio-border rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
                 <option value="1">每 1 拍切換（快節奏）</option>
-                <option value="2" selected>每 2 拍切換（標準動感）</option>
-                <option value="4">每 4 拍切換（舒緩敘事）</option>
+                <option value="2">每 2 拍切換（標準動感）</option>
+                <option value="4" selected>每 4 拍切換（舒緩敘事）</option>
               </select>
             </div>
 
@@ -719,20 +719,20 @@
 
         // Mode parameters
         params: {
-          silenceDb: -32,
-          minSilence: 0.45,
-          silencePad: 0.12,
-          minSpeech: 0.25,
+          silenceDb: -36,
+          minSilence: 0.85,
+          silencePad: 0.24,
+          minSpeech: 0.15,
 
           highlightRatio: 40,
-          highlightClipLen: 2.4,
+          highlightClipLen: 4.8,
           audioWeight: 50,
           highlightOrder: 'time',
 
           sceneSens: 60,
-          minScene: 1.2,
+          minScene: 2.5,
 
-          beatEvery: 2,
+          beatEvery: 4,
           beatSens: 65,
           beatMaxDur: 12,
           beatKeepOrigAudio: false,
@@ -1377,6 +1377,7 @@
 
           if (state.bgm.url) URL.revokeObjectURL(state.bgm.url);
           state.bgm.url = URL.createObjectURL(file);
+          state.bgm.file = file;
           state.bgm.name = customName || file.name || '背景配樂';
           state.bgm.duration = audioBuf.duration;
           state.bgm.waveform = waveform;
@@ -1418,7 +1419,7 @@
 
         for (let i = 2; i < flux.length - 2; i++) {
           const val = flux[i];
-          if (val < floor) continue;
+          if (val <= floor) continue;
           if (val < flux[i - 1] || val < flux[i + 1]) continue;
           let sum = 0, cnt = 0;
           const a = Math.max(0, i - win), b = Math.min(flux.length - 1, i + win);
@@ -1460,7 +1461,7 @@
         const step = src.audioStepSec;
         const dur = src.duration;
         const thresh = state.params.silenceDb;
-        const minSilBins = Math.round(state.params.minSilence / step);
+        const minSilBins = Math.ceil(state.params.minSilence / step);
         const minSpeechBins = Math.round(state.params.minSpeech / step);
         const pad = state.params.silencePad;
 
@@ -1555,7 +1556,7 @@
         }
 
         const clipLen = Math.min(dur, state.params.highlightClipLen);
-        const winBins = Math.max(2, Math.round(clipLen / gridStep));
+        const winBins = Math.min(gridLen, Math.max(1, Math.round(clipLen / gridStep)));
         const targetDur = Math.max(clipLen, dur * (state.params.highlightRatio / 100));
         const maxCount = Math.max(1, Math.round(targetDur / clipLen));
 
@@ -1579,7 +1580,7 @@
 
         // Non-maximum suppression
         const picked = [];
-        const minDistBins = Math.round(winBins * 0.95);
+        const minDistBins = winBins;
         for (const cand of winScores) {
           if (picked.length >= maxCount) break;
           if (picked.some(p => Math.abs(p.idx - cand.idx) < minDistBins)) continue;
@@ -1588,12 +1589,21 @@
 
         if (state.params.highlightOrder === 'time') {
           picked.sort((a, b) => a.idx - b.idx);
+          // Keep the action between nearby highlights instead of cutting out a few frames.
+          for (let i = picked.length - 1; i > 0; i--) {
+            const prev = picked[i - 1], cur = picked[i];
+            if (cur.idx - prev.idx <= winBins + 4) {
+              prev.endIdx = cur.endIdx ?? cur.idx + winBins;
+              prev.score = Math.max(prev.score, cur.score);
+              picked.splice(i, 1);
+            }
+          }
         }
 
         const topScore = Math.max(0.05, ...picked.map(p => p.score));
         return picked.map((p, idx) => {
           const s = Number((p.idx * gridStep).toFixed(2));
-          const e = Number(Math.min(dur, s + clipLen).toFixed(2));
+          const e = Number(Math.min(dur, p.endIdx ? p.endIdx * gridStep : s + clipLen).toFixed(2));
           const pct = Math.min(99, Math.max(55, Math.round((p.score / topScore) * 98)));
           const cue = p.aMean > p.vMean * 1.25 ? '音量高峰' : p.vMean > p.aMean * 1.25 ? '畫面強動態' : '影音雙高光';
           return {
@@ -1630,7 +1640,7 @@
           if (v < threshold) continue;
           if (v < sc[i - 1] || v < sc[i + 1]) continue;
           const t = i * step;
-          if (t - cuts[cuts.length - 1] >= minScene && dur - t >= Math.min(0.6, minScene * 0.6)) {
+          if (t - cuts[cuts.length - 1] >= minScene && dur - t >= minScene) {
             cuts.push(Number(t.toFixed(2)));
           }
         }
@@ -1658,7 +1668,7 @@
 
       function computeBeatSyncSegments() {
         if (!state.bgm.loaded || state.sources.length === 0) return [];
-        const every = Number(state.params.beatEvery) || 2;
+        const every = Number(state.params.beatEvery) || 4;
         const maxDur = state.params.beatMaxDur;
         const beats = state.bgm.beats;
 
@@ -1680,7 +1690,9 @@
           }
         }
         const finalEnd = Math.min(maxDur, state.bgm.duration);
-        if (finalEnd - points[points.length - 1] >= 0.3) {
+        // Extend the final shot instead of discarding the tail or creating a flash cut.
+        if (points.length > 1 && finalEnd - points.at(-1) < .3) points.pop();
+        if (finalEnd > points.at(-1)) {
           points.push(Number(finalEnd.toFixed(2)));
         }
 
@@ -1688,23 +1700,14 @@
         const segs = [];
         for (let i = 0; i < points.length - 1; i++) {
           const dur = Number((points[i + 1] - points[i]).toFixed(2));
-          if (dur < 0.18) continue;
+          if (dur <= 0.05) continue;
           const src = state.sources[i % state.sources.length];
-          const used = srcCursor.get(src.id) || 0;
-          // Distribute shots nicely across the source video
-          let start;
-          if (state.sources.length === 1) {
-            const stride = Math.max(dur, (src.duration - dur) / Math.max(1, points.length - 1));
-            start = (i * stride) % Math.max(0.05, src.duration - dur);
-          } else {
-            start = (used * 1.35) % Math.max(0.05, src.duration - Math.min(dur, src.duration - 0.1));
-          }
-          srcCursor.set(src.id, used + 1);
-          // Leave source handles for either supported fade whenever possible.
-          const spare = Math.max(0, src.duration - dur);
-          const handle = Math.min(0.2, spare / 2);
-          start = Math.max(handle, Math.min(spare - handle, start));
+          // Advance by the actual media used. A variable beat interval must never
+          // multiply the shot index and jump back into an earlier part of a take.
+          const cursor = srcCursor.get(src.id) || 0;
+          const start = src.duration - cursor >= Math.min(.3, dur) ? cursor : 0;
           const actualEnd = Math.min(src.duration, start + dur);
+          srcCursor.set(src.id, actualEnd);
           segs.push({
             id: nextSegmentUid++,
             sourceId: src.id,
@@ -1844,11 +1847,12 @@
       }
 
       function drawVideoFitted(video, alpha = 1) {
-        if (!video || video.readyState < 2 || !video.videoWidth) return;
+        if (exportFrames) video = exportFrames.get(video);
+        if (!video || video.readyState < 2) return;
         const cw = els.previewCanvas.width;
         const ch = els.previewCanvas.height;
-        const vw = video.videoWidth;
-        const vh = video.videoHeight;
+        const vw = video.videoWidth || video.width;
+        const vh = video.videoHeight || video.height;
         const scale = state.fitMode === 'cover'
           ? Math.max(cw / vw, ch / vh)
           : Math.min(cw / vw, ch / vh);
@@ -1862,10 +1866,9 @@
         ctx.restore();
       }
 
-      function getDeckForSegment(seg, index) {
+      function getDeckForSegment({ seg, deck: deckIdx }) {
         const src = getSourceById(seg.sourceId);
         if (!src) return null;
-        const deckIdx = index % 2;
         return { src, video: src.decks[deckIdx], gain: src.gains[deckIdx], deckIdx };
       }
 
@@ -1927,7 +1930,7 @@
           : layout.items.filter(it => t >= it.tStart && t < it.tEnd);
         if (!state.isPlaying && !state.isExporting) {
           for (const it of activeItems) {
-            const deck = getDeckForSegment(it.seg, it.index);
+            const deck = getDeckForSegment(it);
             if (!deck) continue;
             const { time } = sourcePosition(it, t);
             const target = Math.min(time, deck.src.duration - .001);
@@ -1936,7 +1939,7 @@
         }
         if (activeItems.length === 0) {
           const last = layout.items[layout.items.length - 1];
-          const d = getDeckForSegment(last.seg, last.index);
+          const d = getDeckForSegment(last);
           if (d) drawVideoFitted(d.video, 1);
           drawAnalysisTimeline();
           return;
@@ -1944,7 +1947,7 @@
 
         if (activeItems.length === 1) {
           const it = activeItems[0];
-          const d = getDeckForSegment(it.seg, it.index);
+          const d = getDeckForSegment(it);
           if (d) drawVideoFitted(d.video, 1);
           els.liveSegmentPill.textContent = `${it.seg.label} (${formatTime(it.seg.start)}–${formatTime(it.seg.end)})`;
           els.liveSegmentPill.classList.remove('hidden');
@@ -1953,8 +1956,8 @@
           const prev = activeItems[0];
           const next = activeItems[1];
           const prog = Math.max(0, Math.min(1, (t - next.tStart) / Math.max(0.01, next.overlapIn)));
-          const dPrev = getDeckForSegment(prev.seg, prev.index);
-          const dNext = getDeckForSegment(next.seg, next.index);
+          const dPrev = getDeckForSegment(prev);
+          const dNext = getDeckForSegment(next);
           if (dPrev) drawVideoFitted(dPrev.video, 1);
           if (dNext) drawVideoFitted(dNext.video, prog);
           els.liveSegmentPill.textContent = `${next.seg.label} (轉場中)`;
@@ -1971,9 +1974,7 @@
           const src = getActiveSource();
           if (!src) return;
           const v = src.decks[0];
-          if (v.playbackRate !== 1) v.playbackRate = 1;
-          if (Math.abs(v.currentTime - t) > 0.25) v.currentTime = Math.min(src.duration - 0.02, t);
-          if (v.paused) v.play().catch(() => {});
+          playAt(v, Math.min(src.duration - .001, t));
           if (src.gains[0] && audioCtx) src.gains[0].gain.setTargetAtTime(1.0, now, 0.015);
           return;
         }
@@ -1982,10 +1983,10 @@
         const activeItems = layout.items.filter(it => t >= it.tStart && t < it.tEnd);
 
         // Preload upcoming segment on the alternate deck!
-        const nextUpcoming = layout.items.find(it => it.tStart > t && (it.tStart - t) < 1.2);
+        const nextUpcoming = layout.items.find(it => !it.continuous && it.tStart > t && (it.tStart - t) < 1.2);
         if (nextUpcoming) {
-          const nd = getDeckForSegment(nextUpcoming.seg, nextUpcoming.index);
-          if (nd && !activeItems.some(a => a.seg.sourceId === nextUpcoming.seg.sourceId && (a.index % 2) === nd.deckIdx)) {
+          const nd = getDeckForSegment(nextUpcoming);
+          if (nd && !activeItems.some(a => a.seg.sourceId === nextUpcoming.seg.sourceId && a.deck === nd.deckIdx)) {
             if (!nd.video.paused) nd.video.pause();
             const entry = sourcePosition(nextUpcoming, nextUpcoming.tStart).time;
             if (Math.abs(nd.video.currentTime - entry) > 0.015 && !nd.video.seeking) {
@@ -2000,7 +2001,7 @@
           : 1.0;
 
         activeItems.forEach(it => {
-          const d = getDeckForSegment(it.seg, it.index);
+          const d = getDeckForSegment(it);
           if (!d) return;
           usedDecks.add(`${d.src.id}:${d.deckIdx}`);
           const { time, held } = sourcePosition(it, t);
@@ -2013,19 +2014,16 @@
             if (d.gain && audioCtx) d.gain.gain.setTargetAtTime(0, now, .005);
             return;
           }
-          if (d.video.playbackRate !== it.rate) d.video.playbackRate = it.rate;
-          if (Math.abs(d.video.currentTime - target) > (d.video.paused ? .015 : .1) && !d.video.seeking) {
-            d.video.currentTime = target;
-          }
-          if (d.video.paused) d.video.play().catch(() => {});
+          playAt(d.video, target, it.rate);
 
           // Smooth anti-click fade envelope at boundaries
           let env = 1.0;
           const timeIn = t - it.tStart;
           const timeLeft = it.tEnd - t;
           const fade = Math.max(0.015, it.overlapIn);
-          if (timeIn < fade) env = Math.min(env, timeIn / fade);
-          if (timeLeft < 0.02) env = Math.min(env, timeLeft / 0.02);
+          if (!it.continuous && timeIn < fade) env = Math.min(env, timeIn / fade);
+          const fadeOut = Math.max(0.02, it.overlapOut);
+          if (!it.continuesOut && timeLeft < fadeOut) env = Math.min(env, timeLeft / fadeOut);
 
           if (d.gain && audioCtx) {
             d.gain.gain.setTargetAtTime(origAudioLevel * Math.max(0, Math.min(1, env)), now, 0.01);
@@ -2045,10 +2043,7 @@
 
         // Sync BGM in BeatSync mode
         if (state.mode === 'beatsync' && state.bgm.loaded) {
-          if (Math.abs(els.bgmAudioEl.currentTime - t) > (els.bgmAudioEl.paused ? .015 : .1)) {
-            els.bgmAudioEl.currentTime = Math.min(state.bgm.duration - 0.02, t);
-          }
-          if (els.bgmAudioEl.paused) els.bgmAudioEl.play().catch(() => {});
+          if (t < state.bgm.duration) playAt(els.bgmAudioEl, t);
           if (state.bgm.gainNode && audioCtx) {
             state.bgm.gainNode.gain.setTargetAtTime(state.params.bgmVolume, now, 0.015);
           }
@@ -2058,30 +2053,40 @@
         }
       }
 
+      let previewController = null;
       async function startPlayback() {
-        if (state.isAnalyzing || state.isExporting) return;
+        if (state.isAnalyzing || state.isExporting || state.isPlaying) return;
         const total = getCurrentTotalDuration();
         if (total <= 0) {
           showToast('尚無可播放的內容，請先載入影片並執行分析', 'info');
           return;
         }
-        await ensureAudioContext();
         if (state.currentTime >= total - 0.05) state.currentTime = 0;
-
-        // Pre-seek initial deck before starting
-        const layout = getCutTimelineLayout();
-        if (state.previewMode === 'cut' && layout.items.length > 0) {
-          const visible = layout.items.filter(it => state.currentTime >= it.tStart && state.currentTime < it.tEnd);
-          await Promise.all(visible.map(it => {
-            const d = getDeckForSegment(it.seg, it.index);
-            return d && seekVideoTo(d.video, sourcePosition(it, state.currentTime).time, 250);
-          }));
-        }
-        if (state.isAnalyzing || state.isExporting) return;
-        syncMediaForTime(state.currentTime, layout);
         state.isPlaying = true;
-        state.lastFrameTs = performance.now();
         updatePlayButtonUI();
+        previewController = new AbortController();
+        const { signal } = previewController;
+        const layout = getCutTimelineLayout();
+        try {
+          await ensureAudioContext();
+          const t = state.currentTime;
+          if (state.previewMode === 'cut') {
+            const seeks = layout.items.filter(it => t >= it.tStart && t < it.tEnd).map(it => {
+              const d = getDeckForSegment(it);
+              return seekForExport(d.video, Math.min(d.src.duration - .001, sourcePosition(it, t).time), signal);
+            });
+            if (state.mode === 'beatsync' && state.bgm.loaded) seeks.push(seekForExport(els.bgmAudioEl, t, signal));
+            await Promise.all(seeks);
+          } else {
+            await seekForExport(getActiveSource().decks[0], t, signal);
+          }
+          signal.throwIfAborted();
+        } catch (e) {
+          if (!signal.aborted) { pausePlayback(); showToast(e.message, 'error'); }
+          return;
+        }
+        syncMediaForTime(state.currentTime, layout);
+        state.lastFrameTs = performance.now();
 
         function tick(now) {
           if (!state.isPlaying) return;
@@ -2109,6 +2114,8 @@
       }
 
       function pausePlayback() {
+        previewController?.abort();
+        previewController = null;
         state.isPlaying = false;
         if (state.rafId) {
           cancelAnimationFrame(state.rafId);
@@ -2122,6 +2129,7 @@
       // 8. Export Engine (Video & EDL/JSON Cut List)
       // ==========================================
       let exportController = null;
+      let exportFrames = null;
 
       async function startExport() {
         if (state.isExporting || state.isAnalyzing) return;
@@ -2140,26 +2148,58 @@
         openModal(`正在匯出精剪影片（${layout.items.length} 段）…`,
           `${canvas.width}×${canvas.height} · ${state.fps} FPS · 請保持分頁在前景`, true);
         try {
-          await ensureAudioContext();
-          await Promise.all(layout.items.slice(0, 2).map(it => {
-            const d = getDeckForSegment(it.seg, it.index);
-            return seekForExport(d.video, sourcePosition(it, it.tStart).time, signal);
-          }));
-          if (state.mode === 'beatsync' && state.bgm.loaded) els.bgmAudioEl.currentTime = 0;
-          signal.throwIfAborted();
-          renderPreviewAt(0);
-          const blob = await recordCanvas({
-            canvas, fps: state.fps, audio: exportAudioDest?.stream,
-            mime: bestCodec.mime, bitrate: canvas.width >= 1920 ? 8000000 : 4800000,
-            duration: outputDuration, signal,
-            frame(elapsed) {
-              state.currentTime = elapsed;
-              syncMediaForTime(elapsed, layout);
-              renderPreviewAt(elapsed);
-              updateTimeUI();
-              updateModalProgress(Math.floor(100 * elapsed / outputDuration), `${formatTime(elapsed)} / ${formatTime(outputDuration)}`);
+          const beats = state.mode === 'beatsync';
+          const shots = [];
+          for (const it of layout.items) {
+            const d = getDeckForSegment(it);
+            const fadeOut = it.overlapOut || .008;
+            if (it.continuous) {
+              shots.at(-1).end = it.tEnd;
+              shots.at(-1).fadeOut = fadeOut;
+              continue;
             }
+            shots.push({
+              file: d.src.file, key: d.video, start: it.tStart, end: it.tEnd,
+              offset: sourcePosition(it, it.tStart).time, rate: it.rate,
+              volume: beats ? (state.params.beatKeepOrigAudio ? .3 : 0) : 1,
+              holdAt: !it.full && it.rate === 1 ? it.tStart + it.seg.end - it.seg.start : undefined,
+              fadeIn: it.overlapIn || .008, fadeOut
+            });
+          }
+          let blob = await tryFrameExport({
+            canvas, fps: state.fps, mime: bestCodec.mime, bitrate: canvas.width >= 1920 ? 10000000 : 6000000,
+            start: 0, duration: outputDuration, shots, signal,
+            bgm: beats && state.bgm.loaded ? { ...state.bgm, volume: state.params.bgmVolume } : null,
+            draw(t, frames) {
+              exportFrames = frames;
+              try { renderPreviewAt(t); } finally { exportFrames = null; }
+            },
+            progress: pct => updateModalProgress(pct, '逐幀匯出中')
           });
+          signal.throwIfAborted();
+          if (!blob) {
+            els.modalDesc.textContent = '相容模式 · 即時錄製，請保持分頁在前景';
+            await ensureAudioContext();
+            await Promise.all(layout.items.filter(it => !it.continuous).slice(0, 2).map(it => {
+              const d = getDeckForSegment(it);
+              return seekForExport(d.video, sourcePosition(it, it.tStart).time, signal);
+            }));
+            if (state.mode === 'beatsync' && state.bgm.loaded) els.bgmAudioEl.currentTime = 0;
+            signal.throwIfAborted();
+            renderPreviewAt(0);
+            blob = await recordCanvas({
+              canvas, fps: state.fps, audio: exportAudioDest?.stream,
+              mime: bestCodec.mime, bitrate: canvas.width >= 1920 ? 8000000 : 4800000,
+              duration: outputDuration, signal,
+              frame(elapsed) {
+                state.currentTime = elapsed;
+                syncMediaForTime(elapsed, layout);
+                renderPreviewAt(elapsed);
+                updateTimeUI();
+                updateModalProgress(Math.floor(100 * elapsed / outputDuration), `${formatTime(elapsed)} / ${formatTime(outputDuration)}`);
+              }
+            });
+          }
           signal.throwIfAborted();
           state.currentTime = outputDuration;
           if (state.exportedUrl) URL.revokeObjectURL(state.exportedUrl);
@@ -2187,6 +2227,7 @@
           else showToast(err.message || '影片匯出失敗，請重試', 'error');
         } finally {
           pauseAllMedia();
+          for (const src of state.sources) for (const v of src.decks) v.playbackRate = 1;
           exportController = null;
           state.isExporting = false;
           updateTimeUI();
@@ -2423,7 +2464,12 @@
       // ==========================================
       // 10. Visual Analysis Timeline Canvas Renderer
       // ==========================================
+      let lastTimelineDraw = 0;
       function drawAnalysisTimeline() {
+        // The waveform is auxiliary UI, not part of the output frames.
+        const now = performance.now();
+        if (state.isPlaying && now - lastTimelineDraw < 80) return;
+        lastTimelineDraw = now;
         const rect = els.timelineWrap.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
         const W = Math.max(100, Math.floor(rect.width));
@@ -3020,6 +3066,7 @@
         if (state.bgm.url) URL.revokeObjectURL(state.bgm.url);
         state.bgm.loaded = false;
         state.bgm.url = null;
+        state.bgm.file = null;
         state.bgm.beats = [];
         state.bgm.bpm = 0;
         els.bgmAudioEl.removeAttribute('src');

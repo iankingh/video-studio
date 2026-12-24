@@ -33,7 +33,14 @@ function cutLayout(segments, transition, onBeat, fill, sourceDuration) {
     const lead = onBeat ? overlap / 2 : 0;
     const tStart = cursor - (onBeat ? lead : overlap);
     const tEnd = (onBeat ? cursor : tStart) + span;
+    // Adjacent frames of the same take can use one decoder and continuous audio.
+    const continuous = !!prev && !overlap && prev.full && full && prev.seg.sourceId === seg.sourceId &&
+      Math.abs(prev.seg.start + prev.span - seg.start) < 1e-5;
+    const deck = !prev ? 0 : continuous ? prev.deck : 1 - prev.deck;
+    if (continuous) prev.continuesOut = true;
+    if (overlap) prev.overlapOut = overlap;
     items.push({
+      deck, continuous, continuesOut: false, overlapOut: 0,
       seg, index: items.length, tStart, tEnd, dur: tEnd - tStart, span,
       overlapIn: overlap, lead, rate, full
     });
