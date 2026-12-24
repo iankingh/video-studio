@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="../assets/editor.css">
   <script src="../assets/vendor/lucide.min.js"></script>
   <script src="../assets/media.js"></script>
+  <script src="../assets/recording.js?v=flow1"></script>
+  <script src="../assets/studio-shared.js"></script>
   <script src="../assets/vendor/ort.wasm.min.js"></script>
   <style>
 
@@ -115,6 +117,7 @@
 
   <!-- Hidden file input & source video element -->
   <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,video/*" class="hidden" />
+  <input id="stickerFileInput" type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" class="hidden" />
   <video id="sourceVideo" playsinline muted crossorigin="anonymous" class="hidden"></video>
 
   <!-- Top Navigation Bar -->
@@ -130,16 +133,23 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="text-sm sm:text-base font-semibold tracking-tight text-slate-50 truncate">PrivacyBlur Studio</h1>
-            <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 shrink-0">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              100% 本機端處理 · 影片不上傳
-            </span>
+            <nav aria-label="工具快速切換" class="hidden xl:inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px]">
+              <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-semibold">人臉遮蔽</span>
+              <a href="../dualcut/" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-100 transition">剪輯合併</a>
+              <a href="../autocut/" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-100 transition">自動剪片</a>
+            </nav>
           </div>
           <p id="aiStatusText" class="text-[11px] text-slate-400 truncate">正在初始化本機人臉偵測引擎…</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnUndo" type="button" disabled title="復原 (Ctrl+Z)" aria-label="復原" class="cursor-pointer inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-200 bg-slate-800/80 hover:bg-slate-700 border border-slate-700 transition disabled:opacity-35 disabled:cursor-not-allowed">
+          <i data-lucide="undo-2" class="w-4 h-4"></i>
+        </button>
+        <button id="btnRedo" type="button" disabled title="重做 (Ctrl+Y)" aria-label="重做" class="cursor-pointer inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-200 bg-slate-800/80 hover:bg-slate-700 border border-slate-700 transition disabled:opacity-35 disabled:cursor-not-allowed">
+          <i data-lucide="redo-2" class="w-4 h-4"></i>
+        </button>
         <button id="btnLoadDemo" type="button" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-200 bg-slate-800/80 hover:bg-slate-700 border border-slate-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
           <i data-lucide="clapperboard" class="w-4 h-4 text-sky-400"></i>
           <span class="hidden sm:inline">範例影片</span>
@@ -253,15 +263,18 @@
             <div id="timelineFaceBars" class="absolute inset-x-0 top-1 h-2 pointer-events-none z-[5]"></div>
             <!-- Manual mask range bars -->
             <div id="timelineManualBars" class="absolute inset-x-0 bottom-1 h-2.5 pointer-events-none z-[5]"></div>
+            <!-- Audio bleep/mute range bars -->
+            <div id="timelineAudioBars" class="absolute inset-x-0 top-3.5 h-1.5 pointer-events-none z-[5]"></div>
             <!-- Playhead -->
             <div id="timelinePlayhead" class="absolute top-0 bottom-0 w-0.5 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.9)] pointer-events-none z-10" style="left: 0%">
               <div class="w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#0B0F17] -ml-[5px] -mt-0.5"></div>
             </div>
           </div>
           <div class="flex items-center justify-between text-[11px] text-slate-400">
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
               <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-1.5 rounded-sm bg-sky-400/80"></span>人臉偵測區段</span>
               <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-1.5 rounded-sm bg-amber-400/90"></span>螢幕／手動遮蔽</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-1.5 rounded-sm bg-rose-400/90"></span>人聲消音／嗶聲</span>
             </div>
             <span id="activeMasksCount" class="tabular-nums text-slate-300">目前畫面遮蔽：0 處</span>
           </div>
@@ -455,24 +468,51 @@
               </div>
             </div>
           </div>
+
+          <!-- Audio Bleep / Mute Privacy Masking -->
+          <div class="pt-3 border-t border-slate-800 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="volume-x" class="w-3.5 h-3.5 text-rose-400"></i>
+                人聲區段消音／嗶聲 (Bleep)
+              </span>
+              <span id="audioMaskCount" class="text-[11px] text-slate-400 tabular-nums">0 段</span>
+            </div>
+            <p class="text-[11px] text-slate-400">在唸到姓名、電話或個資的時間點一鍵加上嗶聲或局部靜音。</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnAddAudioBleep" type="button" class="cursor-pointer py-2 px-2.5 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="radio" class="w-3.5 h-3.5"></i>
+                <span>+ 1.5 秒嗶聲</span>
+              </button>
+              <button id="btnAddAudioMute" type="button" class="cursor-pointer py-2 px-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="mic-off" class="w-3.5 h-3.5"></i>
+                <span>+ 1.5 秒局部靜音</span>
+              </button>
+            </div>
+            <div id="audioMasksList" class="flex flex-col gap-2"></div>
+          </div>
         </div>
 
         <!-- TAB 3: STYLE & EXPORT -->
         <div id="tabPanelStyle" role="tabpanel" aria-labelledby="tabBtnStyle" class="hidden flex-col gap-4">
           <div class="flex flex-col gap-2">
             <span class="text-xs font-semibold text-slate-300">遮蔽樣式</span>
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" data-style-mode="blur" class="style-mode-btn cursor-pointer py-2.5 px-2 rounded-xl text-xs font-medium border flex flex-col items-center gap-1.5 transition bg-emerald-500/15 text-emerald-300 border-emerald-500/40">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" data-style-mode="blur" class="style-mode-btn cursor-pointer py-2.5 px-1.5 rounded-xl text-xs font-medium border flex flex-col items-center gap-1.5 transition bg-emerald-500/15 text-emerald-300 border-emerald-500/40">
                 <i data-lucide="droplets" class="w-4 h-4"></i>
                 <span>高斯模糊</span>
               </button>
-              <button type="button" data-style-mode="pixelate" class="style-mode-btn cursor-pointer py-2.5 px-2 rounded-xl text-xs font-medium border flex flex-col items-center gap-1.5 transition bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800">
+              <button type="button" data-style-mode="pixelate" class="style-mode-btn cursor-pointer py-2.5 px-1.5 rounded-xl text-xs font-medium border flex flex-col items-center gap-1.5 transition bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800">
                 <i data-lucide="grid-3x3" class="w-4 h-4"></i>
                 <span>馬賽克</span>
               </button>
-              <button type="button" data-style-mode="solid" class="style-mode-btn cursor-pointer py-2.5 px-2 rounded-xl text-xs font-medium border flex flex-col items-center gap-1.5 transition bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800">
+              <button type="button" data-style-mode="solid" class="style-mode-btn cursor-pointer py-2.5 px-1.5 rounded-xl text-xs font-medium border flex flex-col items-center gap-1.5 transition bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800">
                 <i data-lucide="square" class="w-4 h-4 fill-current"></i>
                 <span>純色色塊</span>
+              </button>
+              <button type="button" data-style-mode="sticker" class="style-mode-btn cursor-pointer py-2.5 px-1.5 rounded-xl text-xs font-medium border flex flex-col items-center gap-1.5 transition bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800">
+                <i data-lucide="smile" class="w-4 h-4"></i>
+                <span>貼圖遮臉</span>
               </button>
             </div>
           </div>
@@ -494,6 +534,27 @@
               <button type="button" data-solid-color="#F8FAFC" class="solid-color-btn cursor-pointer w-8 h-8 rounded-lg bg-[#F8FAFC] border border-slate-400" aria-label="純白色"></button>
               <input id="inputSolidColor" type="color" value="#090D16" class="cursor-pointer w-9 h-8 rounded bg-transparent border-0" aria-label="自訂色塊顏色" />
             </div>
+          </div>
+
+          <div id="stickerControl" class="hidden flex-col gap-2.5 p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-300">選擇 Emoji 或自訂圖片貼圖</span>
+              <button id="btnClearStickerImg" type="button" class="hidden cursor-pointer text-[11px] text-rose-400 hover:text-rose-300">清除圖片</button>
+            </div>
+            <div class="grid grid-cols-8 gap-1.5">
+              <button type="button" data-emoji="😎" class="emoji-btn cursor-pointer h-8 rounded-lg bg-emerald-500/20 border border-emerald-400 text-base flex items-center justify-center">😎</button>
+              <button type="button" data-emoji="😊" class="emoji-btn cursor-pointer h-8 rounded-lg bg-slate-950 border border-slate-700 text-base flex items-center justify-center">😊</button>
+              <button type="button" data-emoji="🐱" class="emoji-btn cursor-pointer h-8 rounded-lg bg-slate-950 border border-slate-700 text-base flex items-center justify-center">🐱</button>
+              <button type="button" data-emoji="🦊" class="emoji-btn cursor-pointer h-8 rounded-lg bg-slate-950 border border-slate-700 text-base flex items-center justify-center">🦊</button>
+              <button type="button" data-emoji="⭐" class="emoji-btn cursor-pointer h-8 rounded-lg bg-slate-950 border border-slate-700 text-base flex items-center justify-center">⭐</button>
+              <button type="button" data-emoji="🔒" class="emoji-btn cursor-pointer h-8 rounded-lg bg-slate-950 border border-slate-700 text-base flex items-center justify-center">🔒</button>
+              <button type="button" data-emoji="🤖" class="emoji-btn cursor-pointer h-8 rounded-lg bg-slate-950 border border-slate-700 text-base flex items-center justify-center">🤖</button>
+              <button type="button" data-emoji="🕶️" class="emoji-btn cursor-pointer h-8 rounded-lg bg-slate-950 border border-slate-700 text-base flex items-center justify-center">🕶️</button>
+            </div>
+            <button id="btnUploadSticker" type="button" class="cursor-pointer w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span id="stickerUploadLabel">上傳自訂 PNG / Logo 貼圖</span>
+            </button>
           </div>
 
           <!-- Export Section -->
@@ -530,7 +591,7 @@
             <div class="flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800">
               <div>
                 <div class="text-xs font-medium text-slate-200">保留原始音訊</div>
-                <div class="text-[11px] text-slate-400">自動擷取原影片音軌一併封裝</div>
+                <div class="text-[11px] text-slate-400">自動擷取原影片音軌並套用嗶聲／消音區段</div>
               </div>
               <label class="relative inline-flex items-center cursor-pointer">
                 <input id="toggleKeepAudio" type="checkbox" checked class="sr-only peer" />
@@ -554,6 +615,14 @@
                 <i data-lucide="hard-drive-download" class="w-4 h-4"></i>
                 <span>再次下載檔案</span>
               </a>
+              <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-emerald-500/20">
+                <button id="btnSendToDualCut" type="button" class="cursor-pointer py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-sky-300 transition">
+                  送進 DualCut 加字幕
+                </button>
+                <button id="btnSendToAutoCut" type="button" class="cursor-pointer py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-medium text-amber-300 transition">
+                  送進 AutoCut 自動剪片
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -632,20 +701,31 @@
         selectedMaskId: null,
         nextMaskNum: 1,
 
+        // Audio privacy masks: [{ id, start, end, mode: 'bleep'|'mute', label, enabled }]
+        audioMasks: [],
+        nextAudioMaskNum: 1,
+
         // Style
-        maskStyle: 'blur', // 'blur' | 'pixelate' | 'solid'
+        maskStyle: 'blur', // 'blur' | 'pixelate' | 'solid' | 'sticker'
         intensity: 18,
         solidColor: '#090D16',
+        stickerEmoji: '😎',
+        customStickerImg: null,
+        customStickerUrl: null,
 
         // Export & Scan jobs
         activeJob: null, // 'scan' | 'export' | null
         cancelRequested: false,
+        exportAbortCtrl: null,
         keepAudio: true,
         exportResolution: 'original', // 'original' | '2160' | '1440' | '1080' | '720' | '480' | '360'
+        currentVideoFile: null,
         currentVideoUrl: null,
         exportPreset: 'original',     // 'original' | 'youtube_shorts'
         filmstripJobId: 0,
         lastExportUrl: null,
+        lastExportBlob: null,
+        lastExportName: '',
 
         // Canvas pointer interaction
         pointerAction: null, // 'draw' | 'move' | 'resize'
@@ -660,11 +740,19 @@
         hasUserEdits: false
       };
 
+      const trackThumbCache = new Map();
+      const history = StudioShared.createHistory(40);
+      let isRestoringHistory = false;
+      let previewBleepCtx = null;
+      let previewBleepOsc = null;
+      let previewBleepGain = null;
+
       // ============================================================
       // 2. DOM References
       // ============================================================
       const el = {
         fileInput: document.getElementById('videoFileInput'),
+        stickerFileInput: document.getElementById('stickerFileInput'),
         video: document.getElementById('sourceVideo'),
         canvas: document.getElementById('stageCanvas'),
         dropZone: document.getElementById('dropZone'),
@@ -680,6 +768,8 @@
         overlayDetail: document.getElementById('overlayDetail'),
         btnCancelJob: document.getElementById('btnCancelJob'),
 
+        btnUndo: document.getElementById('btnUndo'),
+        btnRedo: document.getElementById('btnRedo'),
         btnLoadDemo: document.getElementById('btnLoadDemo'),
         btnUpload: document.getElementById('btnUpload'),
         btnExportHeader: document.getElementById('btnExportHeader'),
@@ -704,6 +794,7 @@
         timelineFilmstrip: document.getElementById('timelineFilmstrip'),
         timelineFaceBars: document.getElementById('timelineFaceBars'),
         timelineManualBars: document.getElementById('timelineManualBars'),
+        timelineAudioBars: document.getElementById('timelineAudioBars'),
         timelinePlayhead: document.getElementById('timelinePlayhead'),
         activeMasksCount: document.getElementById('activeMasksCount'),
 
@@ -736,6 +827,11 @@
         btnAddKeyframe: document.getElementById('btnAddKeyframe'),
         keyframeChips: document.getElementById('keyframeChips'),
 
+        audioMaskCount: document.getElementById('audioMaskCount'),
+        btnAddAudioBleep: document.getElementById('btnAddAudioBleep'),
+        btnAddAudioMute: document.getElementById('btnAddAudioMute'),
+        audioMasksList: document.getElementById('audioMasksList'),
+
         styleModeBtns: document.querySelectorAll('.style-mode-btn'),
         intensityControl: document.getElementById('intensityControl'),
         sliderIntensity: document.getElementById('sliderIntensity'),
@@ -743,6 +839,12 @@
         solidColorControl: document.getElementById('solidColorControl'),
         solidColorBtns: document.querySelectorAll('.solid-color-btn'),
         inputSolidColor: document.getElementById('inputSolidColor'),
+        stickerControl: document.getElementById('stickerControl'),
+        emojiBtns: document.querySelectorAll('.emoji-btn'),
+        btnUploadSticker: document.getElementById('btnUploadSticker'),
+        stickerUploadLabel: document.getElementById('stickerUploadLabel'),
+        btnClearStickerImg: document.getElementById('btnClearStickerImg'),
+
         selectExportRes: document.getElementById('selectExportRes'),
         selectExportPreset: document.getElementById('selectExportPreset'),
         exportSpecSummary: document.getElementById('exportSpecSummary'),
@@ -751,8 +853,116 @@
         exportResultCard: document.getElementById('exportResultCard'),
         exportResultMeta: document.getElementById('exportResultMeta'),
         exportDownloadLink: document.getElementById('exportDownloadLink'),
+        btnSendToDualCut: document.getElementById('btnSendToDualCut'),
+        btnSendToAutoCut: document.getElementById('btnSendToAutoCut'),
         toastContainer: document.getElementById('toastContainer')
       };
+
+      function captureHistorySnapshot() {
+        state.faceTracks.forEach(tr => {
+          if (tr.thumb) trackThumbCache.set(tr.id, tr.thumb);
+        });
+        return {
+          faceTracks: state.faceTracks.map(({ thumb, ...rest }) => rest),
+          manualMasks: state.manualMasks,
+          audioMasks: state.audioMasks,
+          selectedMaskId: state.selectedMaskId,
+          maskStyle: state.maskStyle,
+          intensity: state.intensity,
+          solidColor: state.solidColor,
+          stickerEmoji: state.stickerEmoji,
+          autoFaceEnabled: state.autoFaceEnabled,
+          autoProtectLead: state.autoProtectLead
+        };
+      }
+
+      function pushHistory() {
+        if (isRestoringHistory) return;
+        history.push(captureHistorySnapshot());
+      }
+
+      function applyHistorySnapshot(snap) {
+        if (!snap) return;
+        isRestoringHistory = true;
+        try {
+          state.faceTracks = (snap.faceTracks || []).map(tr => ({
+            ...tr,
+            thumb: trackThumbCache.get(tr.id) || null
+          }));
+          state.manualMasks = snap.manualMasks || [];
+          state.audioMasks = snap.audioMasks || [];
+          state.selectedMaskId = snap.selectedMaskId || null;
+          state.maskStyle = snap.maskStyle || 'blur';
+          state.intensity = snap.intensity ?? 18;
+          state.solidColor = snap.solidColor || '#090D16';
+          state.stickerEmoji = snap.stickerEmoji || '😎';
+          state.autoFaceEnabled = snap.autoFaceEnabled !== false;
+          state.autoProtectLead = Boolean(snap.autoProtectLead);
+
+          el.toggleAutoFace.checked = state.autoFaceEnabled;
+          el.toggleAutoProtectLead.checked = state.autoProtectLead;
+          el.sliderIntensity.value = String(state.intensity);
+          el.valIntensity.textContent = `${state.intensity} px`;
+          el.inputSolidColor.value = state.solidColor;
+          syncStyleControlsUI();
+          renderFaceTracksUI();
+          renderManualMasksUI();
+          renderAudioMasksUI();
+          renderTimelineBars();
+          renderFrame();
+        } finally {
+          isRestoringHistory = false;
+        }
+      }
+
+      history.onChange(({ canUndo, canRedo }) => {
+        if (el.btnUndo) el.btnUndo.disabled = !canUndo;
+        if (el.btnRedo) el.btnRedo.disabled = !canRedo;
+      });
+
+      function stopPreviewBleep() {
+        if (previewBleepGain && previewBleepCtx) {
+          try { previewBleepGain.gain.setTargetAtTime(0, previewBleepCtx.currentTime, 0.01); } catch (_) {}
+        }
+      }
+
+      function syncLiveAudioBleep(t) {
+        if (!state.isPlaying || state.isMuted || state.mode !== 'video') {
+          stopPreviewBleep();
+          return;
+        }
+        const mask = StudioShared.evaluateAudioMask(state.audioMasks, t);
+        if (!mask) {
+          if (el.video.muted !== state.isMuted) el.video.muted = state.isMuted;
+          stopPreviewBleep();
+          return;
+        }
+        if (!el.video.muted) el.video.muted = true;
+        if (mask.mode === 'bleep') {
+          try {
+            if (!previewBleepCtx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) {
+                previewBleepCtx = new AC();
+                previewBleepOsc = previewBleepCtx.createOscillator();
+                previewBleepGain = previewBleepCtx.createGain();
+                previewBleepOsc.type = 'sine';
+                previewBleepOsc.frequency.value = 1000;
+                previewBleepGain.gain.value = 0;
+                previewBleepOsc.connect(previewBleepGain);
+                previewBleepGain.connect(previewBleepCtx.destination);
+                previewBleepOsc.start();
+              }
+            }
+            if (previewBleepCtx && previewBleepCtx.state === 'suspended') previewBleepCtx.resume().catch(() => {});
+            if (previewBleepGain && previewBleepCtx) {
+              previewBleepGain.gain.setTargetAtTime(0.18, previewBleepCtx.currentTime, 0.01);
+            }
+          } catch (_) {}
+        } else {
+          stopPreviewBleep();
+        }
+      }
 
       const ctx = el.canvas.getContext('2d');
       // Offscreen canvas for raw source frame & blur/pixelate operations
@@ -1557,6 +1767,7 @@
         stopPlayback();
         if (state.currentVideoUrl) URL.revokeObjectURL(state.currentVideoUrl);
         const url = URL.createObjectURL(file);
+        state.currentVideoFile = file;
         state.currentVideoUrl = url;
         el.video.src = url;
         el.video.muted = state.isMuted;
@@ -1581,8 +1792,12 @@
           state.liveFaces = [];
           state.liveKeepClearBox = null;
           state.manualMasks = [];
+          state.audioMasks = [];
           state.selectedMaskId = null;
           state.nextMaskNum = 1;
+          state.nextAudioMaskNum = 1;
+          trackThumbCache.clear();
+          history.reset(captureHistorySnapshot());
 
           syncCanvasDimensions();
           el.videoFileName.textContent = state.fileName;
@@ -1593,6 +1808,7 @@
           el.video.currentTime = 0;
           renderFaceTracksUI();
           renderManualMasksUI();
+          renderAudioMasksUI();
           renderTimelineBars();
           state.exportResolution = 'original';
           populateExportResolutionOptions();
@@ -1710,6 +1926,8 @@
         if (state.autoFaceEnabled) {
           if (state.hasScannedVideo) {
             for (const track of state.faceTracks) {
+              if (Number.isFinite(track.clipStart) && t < track.clipStart - 0.02) continue;
+              if (Number.isFinite(track.clipEnd) && t > track.clipEnd + 0.02) continue;
               const rawBox = getInterpolatedFaceTrackBox(track, t);
               if (!rawBox) continue;
               const box = expandBox(rawBox, state.facePadding);
@@ -1805,7 +2023,7 @@
       }
 
       // ============================================================
-      // 8. Core Canvas Rendering (Blur / Pixelate / Solid)
+      // 8. Core Canvas Rendering (Blur / Pixelate / Solid / Sticker)
       // ============================================================
       function applyMaskRegion(targetCtx, sourceCanvas, reg) {
         const x1 = clamp(Math.floor(reg.x), 0, state.videoWidth);
@@ -1819,6 +2037,25 @@
         if (w <= 1 || h <= 1) return;
 
         targetCtx.save();
+        if (state.maskStyle === 'sticker') {
+          if (state.customStickerImg && state.customStickerImg.complete && state.customStickerImg.naturalWidth > 0) {
+            const iw = state.customStickerImg.naturalWidth;
+            const ih = state.customStickerImg.naturalHeight;
+            const scale = Math.max(w / iw, h / ih);
+            const dw = iw * scale;
+            const dh = ih * scale;
+            targetCtx.drawImage(state.customStickerImg, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+          } else {
+            const size = Math.max(16, Math.round(Math.max(w, h) * 0.92));
+            targetCtx.font = `${size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+            targetCtx.textAlign = 'center';
+            targetCtx.textBaseline = 'middle';
+            targetCtx.fillText(state.stickerEmoji || '😎', x + w / 2, y + h / 2 + size * 0.05);
+          }
+          targetCtx.restore();
+          return;
+        }
+
         targetCtx.beginPath();
         if (reg.shape === 'ellipse') {
           targetCtx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
@@ -1936,9 +2173,10 @@
       }
 
       function renderFrameOffscreen(t, videoEl = null) {
+        const isCanvas = videoEl && (videoEl instanceof HTMLCanvasElement || (typeof OffscreenCanvas !== 'undefined' && videoEl instanceof OffscreenCanvas));
         if (state.mode === 'demo' || !videoEl) {
           renderDemoFrame(exportRawCtx, t);
-        } else if (videoEl.readyState >= 2) {
+        } else if (isCanvas || videoEl.readyState >= 2) {
           exportRawCtx.drawImage(videoEl, 0, 0, state.videoWidth, state.videoHeight);
         } else {
           exportRawCtx.fillStyle = '#0F172A';
@@ -2082,6 +2320,7 @@
           renderFrame();
         } else {
           state.currentTime = el.video.currentTime;
+          syncLiveAudioBleep(state.currentTime);
           renderFrame();
           triggerLiveFaceDetection();
         }
@@ -2104,6 +2343,8 @@
 
       function stopPlayback() {
         state.isPlaying = false;
+        stopPreviewBleep();
+        if (state.mode === 'video') el.video.muted = state.isMuted;
         cancelAnimationFrame(state.rafId);
         if (state.mode === 'video' && !el.video.paused) {
           el.video.pause();
@@ -2129,8 +2370,15 @@
       // ============================================================
       async function scanWholeVideoFaces() {
         if (state.activeJob) return;
-        if (state.faceTracks.some(tr => tr.manual) &&
-            !confirm('重新掃描會重建人物軌道並清除手動人臉設定，確定繼續？')) return;
+        if (state.faceTracks.some(tr => tr.manual)) {
+          const ok = await StudioShared.confirmDialog({
+            title: '重新掃描全片人臉',
+            message: '重新掃描會重建人物軌道並清除手動人臉設定，確定繼續？',
+            confirmText: '重新掃描',
+            danger: true
+          });
+          if (!ok) return;
+        }
 
         if (state.mode === 'demo') {
           loadDemoScene();
@@ -2277,29 +2525,42 @@
       }
 
       // ============================================================
-      // 11. Local Video Export (Canvas + Audio -> MediaRecorder)
+      // 11. Local Video Export (WebCodecs Frame Export + MediaRecorder Fallback)
       // ============================================================
       async function exportProcessedVideo() {
         if (state.activeJob) return;
         if (state.mode === 'video' && state.autoFaceEnabled && !state.hasScannedVideo) {
           switchTab('faces');
-          if (confirm('即時預覽只偵測當下畫面。要先掃描全片嗎？掃描後請檢查人臉軌道，再按匯出。若只需手動遮蔽，可取消並關閉「啟用自動人臉模糊」。')) {
-            await scanWholeVideoFaces();
-          }
+          const shouldScan = await StudioShared.confirmDialog({
+            title: '尚未掃描整支影片',
+            message: '即時預覽只偵測當下畫面。要先掃描全片嗎？\n掃描後請檢查人臉軌道再匯出；若只需手動遮蔽，請點取消並關閉「啟用自動人臉模糊」。',
+            confirmText: '立即掃描全片',
+            cancelText: '先不掃描'
+          });
+          if (shouldScan) await scanWholeVideoFaces();
           return;
         }
         if (state.mode === 'video' && !(state.autoFaceEnabled && state.faceTracks.some(t => t.enabled)) &&
-            !state.manualMasks.some(m => m.enabled) &&
-            !confirm('目前沒有啟用的遮蔽區域。仍要匯出未遮蔽的影片嗎？')) return;
+            !state.manualMasks.some(m => m.enabled) && !state.audioMasks.some(a => a.enabled)) {
+          const proceed = await StudioShared.confirmDialog({
+            title: '目前沒有啟用的遮蔽項目',
+            message: '目前沒有任何啟用的人臉、螢幕或人聲遮蔽區域。仍要匯出未遮蔽的影片嗎？',
+            confirmText: '仍要匯出',
+            cancelText: '返回編輯'
+          });
+          if (!proceed) return;
+        }
         const mimeInfo = getSupportedExportMime();
-        if (!mimeInfo) {
-          showToast('此瀏覽器不支援 MediaRecorder 影片匯出，請改用新版 Chrome、Edge 或 Safari。', 'error');
+        if (!mimeInfo && typeof window.VideoEncoder === 'undefined') {
+          showToast('此瀏覽器不支援影片匯出，請改用新版 Chrome、Edge 或 Safari。', 'error');
           return;
         }
 
         stopPlayback();
         state.activeJob = 'export';
         state.cancelRequested = false;
+        const abortCtrl = new AbortController();
+        state.exportAbortCtrl = abortCtrl;
         el.exportResultCard.classList.add('hidden');
 
         const spec = computeExportSpec();
@@ -2320,14 +2581,103 @@
           );
         };
 
+        const publishExportBlob = (blob, actualMime, modeLabel) => {
+          if (state.lastExportUrl) URL.revokeObjectURL(state.lastExportUrl);
+          state.lastExportUrl = URL.createObjectURL(blob);
+          state.lastExportBlob = blob;
+
+          const baseName = state.fileName.replace(/\.[^/.]+$/, '').replace(/[^\w\u4e00-\u9fa5-]+/g, '_');
+          const resTag = state.exportResolution !== 'original' ? `_${state.exportResolution}p` : '';
+          const tag = (spec.isShorts ? '_Shorts' : '') + resTag;
+          const isMp4 = /mp4/i.test(actualMime || blob.type || '');
+          const ext = isMp4 ? 'mp4' : 'webm';
+          const outName = `${baseName}_blurred${tag}.${ext}`;
+          state.lastExportName = outName;
+          const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+
+          el.exportDownloadLink.href = state.lastExportUrl;
+          el.exportDownloadLink.download = outName;
+          el.exportResultMeta.textContent = `檔名：${outName} · ${spec.targetW}×${spec.targetH} · ${sizeMB} MB · ${ext.toUpperCase()}（${modeLabel}）`;
+          el.exportResultCard.classList.remove('hidden');
+          switchTab('style');
+
+          el.exportDownloadLink.click();
+          showToast(`匯出成功（${spec.targetW}×${spec.targetH} · ${sizeMB} MB），已開始下載！`, 'success');
+        };
+
+        const targetMime = mimeInfo ? mimeInfo.mime : 'video/mp4';
+        const targetLabel = mimeInfo ? mimeInfo.label : 'MP4';
+
+        // Prefer deterministic WebCodecs frame-by-frame export for uploaded video files
+        if (state.mode === 'video' && state.currentVideoFile && typeof tryFrameExport === 'function') {
+          showOverlay(
+            '正在逐幀精準渲染匯出…',
+            `輸出規格：${spec.targetW}×${spec.targetH}（${spec.labelPreset}）· ${targetLabel} · 逐幀編碼不怕切分頁`
+          );
+          try {
+            const frameBlob = await tryFrameExport({
+              canvas: exportCanvas,
+              fps: 30,
+              mime: targetMime || 'video/webm',
+              bitrate: spec.bitrate,
+              start: 0,
+              duration: state.duration,
+              shots: [{
+                key: 'main',
+                file: state.currentVideoFile,
+                start: 0,
+                end: state.duration,
+                offset: 0,
+                rate: 1,
+                volume: state.keepAudio ? 1 : 0
+              }],
+              muted: !state.keepAudio,
+              audioMasks: state.audioMasks,
+              signal: abortCtrl.signal,
+              draw: (t, frames) => {
+                renderFrameOffscreen(t, frames.get('main'));
+                blitToExport();
+              },
+              progress: pct => updateOverlay(pct, `逐幀編碼 ${pct}% · ${formatTime(state.duration * pct / 100)} / ${formatTime(state.duration)}`)
+            });
+            if (frameBlob) {
+              state.activeJob = null;
+              state.exportAbortCtrl = null;
+              hideOverlay();
+              publishExportBlob(frameBlob, frameBlob.type || targetMime, '逐幀編碼');
+              return;
+            }
+          } catch (err) {
+            state.activeJob = null;
+            state.exportAbortCtrl = null;
+            hideOverlay();
+            if (err && err.name === 'AbortError') {
+              showToast('已取消影片匯出', 'info');
+            } else {
+              showToast('逐幀編碼失敗，請重試或降低解析度。', 'error');
+            }
+            return;
+          }
+        }
+
+        if (!mimeInfo) {
+          state.activeJob = null;
+          state.exportAbortCtrl = null;
+          hideOverlay();
+          showToast('此瀏覽器不支援 MediaRecorder 備援匯出。', 'error');
+          return;
+        }
+
         showOverlay(
-          '正在本機背景靜默渲染匯出…',
-          `輸出規格：${spec.targetW}×${spec.targetH}（${spec.labelPreset}）· ${mimeInfo.label} · 不上傳雲端`
+          '正在本機相容模式渲染匯出…',
+          `輸出規格：${spec.targetW}×${spec.targetH}（${spec.labelPreset}）· ${mimeInfo.label} · 請保持此分頁在前景`
         );
 
-        // Detached hidden video element for video mode so the visible stage & playhead NEVER move during export
         let exportVideo = null;
         let exportAudioCtx = null;
+        let exportSrcGain = null;
+        let exportBleepOsc = null;
+        let exportBleepGain = null;
         const canvasStream = exportCanvas.captureStream(30);
         const tracks = [...canvasStream.getVideoTracks()];
 
@@ -2343,14 +2693,8 @@
                 exportVideo.removeEventListener('loadeddata', onLoaded);
                 exportVideo.removeEventListener('error', onErr);
               };
-              const onLoaded = () => {
-                cleanup();
-                resolve();
-              };
-              const onErr = () => {
-                cleanup();
-                reject(new Error('Failed to load export source video'));
-              };
+              const onLoaded = () => { cleanup(); resolve(); };
+              const onErr = () => { cleanup(); reject(new Error('Failed to load export source video')); };
               exportVideo.addEventListener('loadeddata', onLoaded, { once: true });
               exportVideo.addEventListener('error', onErr, { once: true });
             });
@@ -2361,6 +2705,7 @@
             exportVideo.load();
             exportVideo = null;
             state.activeJob = null;
+            state.exportAbortCtrl = null;
             hideOverlay();
             showToast('匯出時無法載入來源影片，請重新匯入影片後再試。', 'error');
             return;
@@ -2373,8 +2718,23 @@
               if (exportAudioCtx.state === 'suspended') await exportAudioCtx.resume();
               if (exportAudioCtx.state !== 'running') throw Error('音訊處理未啟動');
               const srcNode = exportAudioCtx.createMediaElementSource(exportVideo);
+              exportSrcGain = exportAudioCtx.createGain();
+              exportSrcGain.gain.value = 1;
               const dest = exportAudioCtx.createMediaStreamDestination();
-              srcNode.connect(dest); // Routed silently to recorder ONLY (not speakers!)
+              srcNode.connect(exportSrcGain);
+              exportSrcGain.connect(dest);
+
+              if (state.audioMasks.some(m => m.enabled && m.mode === 'bleep')) {
+                exportBleepOsc = exportAudioCtx.createOscillator();
+                exportBleepGain = exportAudioCtx.createGain();
+                exportBleepOsc.type = 'sine';
+                exportBleepOsc.frequency.value = 1000;
+                exportBleepGain.gain.value = 0;
+                exportBleepOsc.connect(exportBleepGain);
+                exportBleepGain.connect(dest);
+                exportBleepOsc.start();
+              }
+
               const audioTracks = dest.stream.getAudioTracks();
               if (!audioTracks.length) throw Error('無法建立音軌');
               tracks.push(...audioTracks);
@@ -2385,6 +2745,7 @@
               exportVideo.removeAttribute('src');
               exportVideo.load();
               state.activeJob = null;
+              state.exportAbortCtrl = null;
               hideOverlay();
               showToast('無法保留原音，已停止匯出。請重試，或關閉「保留原始音訊」再匯出無聲影片。', 'error');
               return;
@@ -2408,6 +2769,7 @@
 
         const cleanupExportResources = () => {
           combinedStream.getTracks().forEach(track => track.stop());
+          if (exportBleepOsc) { try { exportBleepOsc.stop(); } catch (_) {} exportBleepOsc = null; }
           if (exportVideo) {
             if (onVideoEnded) exportVideo.removeEventListener('ended', onVideoEnded);
             if (onVideoError) exportVideo.removeEventListener('error', onVideoError);
@@ -2420,6 +2782,7 @@
             exportAudioCtx.close().catch(() => {});
             exportAudioCtx = null;
           }
+          state.exportAbortCtrl = null;
         };
 
         const failExport = (msg = '匯出過程中發生錯誤，請降低解析度或更換瀏覽器後重試。') => {
@@ -2450,23 +2813,7 @@
             return;
           }
           const blob = new Blob(chunks, { type: mimeInfo.mime || 'video/webm' });
-          if (state.lastExportUrl) URL.revokeObjectURL(state.lastExportUrl);
-          state.lastExportUrl = URL.createObjectURL(blob);
-
-          const baseName = state.fileName.replace(/\.[^/.]+$/, '').replace(/[^\w\u4e00-\u9fa5-]+/g, '_');
-          const resTag = state.exportResolution !== 'original' ? `_${state.exportResolution}p` : '';
-          const tag = (spec.isShorts ? '_Shorts' : '') + resTag;
-          const outName = `${baseName}_blurred${tag}.${mimeInfo.ext}`;
-          const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
-
-          el.exportDownloadLink.href = state.lastExportUrl;
-          el.exportDownloadLink.download = outName;
-          el.exportResultMeta.textContent = `檔名：${outName} · ${spec.targetW}×${spec.targetH} · ${sizeMB} MB · ${mimeInfo.label}`;
-          el.exportResultCard.classList.remove('hidden');
-          switchTab('style');
-
-          el.exportDownloadLink.click();
-          showToast(`匯出成功（${spec.targetW}×${spec.targetH} · ${sizeMB} MB），已開始下載！`, 'success');
+          publishExportBlob(blob, mimeInfo.mime || 'video/webm', '相容模式');
         };
 
         try {
@@ -2539,6 +2886,14 @@
             }
             if (recorder.state === 'inactive' || !exportVideo) return;
             const exportT = exportVideo.currentTime;
+            if (exportAudioCtx && exportSrcGain) {
+              const mask = StudioShared.evaluateAudioMask(state.audioMasks, exportT);
+              const now = exportAudioCtx.currentTime;
+              exportSrcGain.gain.setTargetAtTime(mask ? 0 : 1, now, 0.008);
+              if (exportBleepGain) {
+                exportBleepGain.gain.setTargetAtTime(mask && mask.mode === 'bleep' ? 0.25 : 0, now, 0.008);
+              }
+            }
             renderFrameOffscreen(exportT, exportVideo);
             blitToExport();
             const pct = state.duration > 0 ? Math.min(100, Math.round((exportT / state.duration) * 100)) : 0;
@@ -2794,6 +3149,7 @@
               const targetTrack = state.faceTracks.find(t => t.id === hit.id);
               if (targetTrack) {
                 setFacePolicy(targetTrack, hit.enabled ? 'clear' : 'blur');
+                pushHistory();
                 showToast(
                   targetTrack.enabled
                     ? `已恢復「${targetTrack.label}」模糊`
@@ -2813,6 +3169,7 @@
           }
           state.draftBox = null;
         } else if (state.pointerAction === 'move' || state.pointerAction === 'resize') {
+          pushHistory();
           renderManualMasksUI();
         }
 
@@ -2846,6 +3203,7 @@
         state.manualMasks.push(mask);
         state.selectedMaskId = id;
         state.hasUserEdits = true;
+        pushHistory();
         switchTab('manual');
         renderManualMasksUI();
         renderTimelineBars();
@@ -2889,7 +3247,10 @@
 
         for (const tr of state.faceTracks) {
           const card = document.createElement('div');
-          card.className = 'flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition';
+          card.className = 'flex flex-col gap-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition';
+
+          const topRow = document.createElement('div');
+          topRow.className = 'flex items-center justify-between gap-2';
 
           const left = document.createElement('div');
           left.className = 'flex items-center gap-2.5 min-w-0';
@@ -2907,6 +3268,11 @@
             left.appendChild(avatar);
           }
 
+          const firstT = tr.samples?.length ? tr.samples[0].t : 0;
+          const lastT = tr.samples?.length ? tr.samples[tr.samples.length - 1].t : state.duration;
+          const effStart = Number.isFinite(tr.clipStart) ? tr.clipStart : firstT;
+          const effEnd = Number.isFinite(tr.clipEnd) ? tr.clipEnd : lastT;
+
           const info = document.createElement('div');
           info.className = 'min-w-0';
           const title = document.createElement('div');
@@ -2914,7 +3280,7 @@
           title.textContent = tr.label;
           const sub = document.createElement('div');
           sub.className = 'text-[11px] text-slate-400 tabular-nums';
-          sub.textContent = `追蹤 ${tr.count} 個影格`;
+          sub.textContent = `${formatTime(effStart)}–${formatTime(effEnd)} · ${tr.count} 格`;
           info.appendChild(title);
           info.appendChild(sub);
           left.appendChild(info);
@@ -2926,20 +3292,68 @@
           policy.add(new Option('手動模糊', 'blur'));
           policy.add(new Option('手動清晰', 'clear'));
           policy.value = tr.manual ? (tr.enabled ? 'blur' : 'clear') : 'auto';
-          policy.addEventListener('change', () => setFacePolicy(tr, policy.value));
+          policy.addEventListener('change', () => { setFacePolicy(tr, policy.value); pushHistory(); });
 
           left.classList.add('cursor-pointer', 'flex-1');
           left.title = '點擊跳轉到此人臉出現的時間點';
           left.addEventListener('click', () => {
-            if (tr.samples && tr.samples.length > 0) {
-              stopPlayback();
-              seekTo(tr.samples[0].t);
-            }
+            stopPlayback();
+            seekTo(effStart);
           });
 
           const actions = document.createElement('div');
-          actions.className = 'flex items-center gap-1.5 shrink-0';
+          actions.className = 'flex items-center gap-1 shrink-0';
           actions.appendChild(policy);
+
+          const btnSplitTrack = document.createElement('button');
+          btnSplitTrack.type = 'button';
+          btnSplitTrack.title = '在目前播放時間拆分此軌道為兩段';
+          btnSplitTrack.setAttribute('aria-label', '在播放時間拆分軌道');
+          btnSplitTrack.className = 'cursor-pointer p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 transition';
+          btnSplitTrack.innerHTML = '<i data-lucide="scissors" class="w-3.5 h-3.5"></i>';
+          btnSplitTrack.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const splitT = Number(state.currentTime.toFixed(2));
+            if (splitT <= effStart + 0.15 || splitT >= effEnd - 0.15) {
+              showToast(`請先將播放頭移到此軌道時間範圍內（${formatTime(effStart)}–${formatTime(effEnd)}）再拆分`, 'info');
+              return;
+            }
+            const leftSamples = tr.samples.filter(s => s.t <= splitT);
+            const rightSamples = tr.samples.filter(s => s.t >= splitT);
+            const interp = getInterpolatedFaceTrackBox(tr, splitT);
+            if (interp) {
+              if (!leftSamples.length || leftSamples[leftSamples.length - 1].t < splitT - 0.02) {
+                leftSamples.push({ t: splitT, ...interp });
+              }
+              if (!rightSamples.length || rightSamples[0].t > splitT + 0.02) {
+                rightSamples.unshift({ t: splitT, ...interp });
+              }
+            }
+            const baseLabel = tr.label.replace(/ \(前段\)| \(後段\)/g, '');
+            const idx = state.faceTracks.indexOf(tr);
+            const rightTrack = {
+              ...tr,
+              id: `${tr.id}_s${Date.now().toString(36)}`,
+              label: `${baseLabel} (後段)`,
+              samples: rightSamples,
+              count: rightSamples.length,
+              clipStart: splitT,
+              clipEnd: effEnd
+            };
+            tr.label = `${baseLabel} (前段)`;
+            tr.samples = leftSamples;
+            tr.count = leftSamples.length;
+            tr.clipStart = effStart;
+            tr.clipEnd = splitT;
+            state.faceTracks.splice(idx + 1, 0, rightTrack);
+            state.hasUserEdits = true;
+            pushHistory();
+            renderFaceTracksUI();
+            renderTimelineBars();
+            renderFrame();
+            showToast(`已於 ${formatTime(splitT)} 將「${baseLabel}」拆分為兩段獨立軌道`, 'success');
+          });
+          actions.appendChild(btnSplitTrack);
 
           const btnDelTrack = document.createElement('button');
           btnDelTrack.type = 'button';
@@ -2950,6 +3364,8 @@
           btnDelTrack.addEventListener('click', (e) => {
             e.stopPropagation();
             state.faceTracks = state.faceTracks.filter(item => item.id !== tr.id);
+            state.hasUserEdits = true;
+            pushHistory();
             renderFaceTracksUI();
             renderTimelineBars();
             renderFrame();
@@ -2957,11 +3373,112 @@
           });
           actions.appendChild(btnDelTrack);
 
-          card.appendChild(left);
-          card.appendChild(actions);
+          topRow.appendChild(left);
+          topRow.appendChild(actions);
+          card.appendChild(topRow);
+
+          // Per-track active time range fine tuning
+          const rangeRow = document.createElement('div');
+          rangeRow.className = 'flex items-center gap-1.5 pt-1.5 border-t border-slate-800/80 text-[11px] text-slate-400';
+          rangeRow.innerHTML = `
+            <span class="shrink-0">生效區間</span>
+            <input type="number" step="0.1" min="0" max="${state.duration.toFixed(1)}" value="${effStart.toFixed(1)}" aria-label="${tr.label} 起始秒數" class="track-start w-16 px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-200 tabular-nums">
+            <span>–</span>
+            <input type="number" step="0.1" min="0" max="${state.duration.toFixed(1)}" value="${effEnd.toFixed(1)}" aria-label="${tr.label} 結束秒數" class="track-end w-16 px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-200 tabular-nums">
+            <span class="text-slate-500">秒</span>
+          `;
+          const inpStart = rangeRow.querySelector('.track-start');
+          const inpEnd = rangeRow.querySelector('.track-end');
+          inpStart.addEventListener('change', () => {
+            const v = clamp(Number(inpStart.value) || 0, 0, Math.max(0, effEnd - 0.1));
+            tr.clipStart = Number(v.toFixed(2));
+            state.hasUserEdits = true;
+            pushHistory();
+            renderFaceTracksUI();
+            renderTimelineBars();
+            renderFrame();
+          });
+          inpEnd.addEventListener('change', () => {
+            const v = clamp(Number(inpEnd.value) || state.duration, Math.min(state.duration, effStart + 0.1), state.duration);
+            tr.clipEnd = Number(v.toFixed(2));
+            state.hasUserEdits = true;
+            pushHistory();
+            renderFaceTracksUI();
+            renderTimelineBars();
+            renderFrame();
+          });
+          card.appendChild(rangeRow);
+
           el.faceTracksList.appendChild(card);
         }
         lucide.createIcons();
+      }
+
+      function renderAudioMasksUI() {
+        if (!el.audioMasksList) return;
+        el.audioMaskCount.textContent = `${state.audioMasks.length} 段`;
+        el.audioMasksList.innerHTML = '';
+        if (state.audioMasks.length === 0) {
+          el.audioMasksList.innerHTML = '<div class="p-2.5 rounded-lg bg-slate-900/50 border border-dashed border-slate-800 text-[11px] text-slate-500 text-center">尚無人聲消音／嗶聲區段</div>';
+          return;
+        }
+        for (const am of state.audioMasks) {
+          const row = document.createElement('div');
+          row.className = 'p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col gap-2';
+          row.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${am.mode === 'bleep' ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-800 text-slate-300'}">${am.mode === 'bleep' ? '嗶聲' : '靜音'}</span>
+                <span class="text-xs font-medium text-slate-200 truncate">${am.label}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" class="am-mode cursor-pointer px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300">切換${am.mode === 'bleep' ? '靜音' : '嗶聲'}</button>
+                <button type="button" class="am-jump cursor-pointer px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-emerald-300">跳轉</button>
+                <button type="button" class="am-del cursor-pointer p-1 rounded text-slate-500 hover:text-rose-400" aria-label="刪除音訊遮蔽"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-400">
+              <span>區間</span>
+              <input type="number" step="0.1" min="0" max="${state.duration.toFixed(1)}" value="${am.start.toFixed(1)}" class="am-start w-16 px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-200 tabular-nums">
+              <span>–</span>
+              <input type="number" step="0.1" min="0" max="${state.duration.toFixed(1)}" value="${am.end.toFixed(1)}" class="am-end w-16 px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-200 tabular-nums">
+              <span>秒</span>
+            </div>
+          `;
+          row.querySelector('.am-mode').addEventListener('click', () => {
+            am.mode = am.mode === 'bleep' ? 'mute' : 'bleep';
+            state.hasUserEdits = true;
+            pushHistory();
+            renderAudioMasksUI();
+          });
+          row.querySelector('.am-jump').addEventListener('click', () => {
+            stopPlayback();
+            seekTo(am.start);
+          });
+          row.querySelector('.am-del').addEventListener('click', () => {
+            state.audioMasks = state.audioMasks.filter(item => item.id !== am.id);
+            state.hasUserEdits = true;
+            pushHistory();
+            renderAudioMasksUI();
+            renderTimelineBars();
+          });
+          const sInp = row.querySelector('.am-start');
+          const eInp = row.querySelector('.am-end');
+          sInp.addEventListener('change', () => {
+            am.start = Number(clamp(Number(sInp.value) || 0, 0, Math.max(0, am.end - 0.1)).toFixed(2));
+            state.hasUserEdits = true;
+            pushHistory();
+            renderTimelineBars();
+          });
+          eInp.addEventListener('change', () => {
+            am.end = Number(clamp(Number(eInp.value) || state.duration, Math.min(state.duration, am.start + 0.1), state.duration).toFixed(2));
+            state.hasUserEdits = true;
+            pushHistory();
+            renderTimelineBars();
+          });
+          el.audioMasksList.appendChild(row);
+        }
+        lucide.createIcons({ nodes: [el.audioMasksList] });
       }
 
       function renderManualMasksUI() {
@@ -3094,6 +3611,19 @@
           bar.style.width = `${Math.max(1.5, ((m.endTime - m.startTime) / state.duration) * 100)}%`;
           el.timelineManualBars.appendChild(bar);
         }
+
+        // Audio bleep/mute range bars
+        if (el.timelineAudioBars) {
+          el.timelineAudioBars.innerHTML = '';
+          for (const am of state.audioMasks) {
+            if (!am.enabled) continue;
+            const bar = document.createElement('div');
+            bar.className = 'absolute top-0 bottom-0 rounded-full bg-rose-400/90';
+            bar.style.left = `${(am.start / state.duration) * 100}%`;
+            bar.style.width = `${Math.max(1.5, ((am.end - am.start) / state.duration) * 100)}%`;
+            el.timelineAudioBars.appendChild(bar);
+          }
+        }
       }
 
       // ============================================================
@@ -3109,6 +3639,7 @@
       el.btnExportPanel.addEventListener('click', exportProcessedVideo);
       el.btnCancelJob.addEventListener('click', () => {
         state.cancelRequested = true;
+        if (state.exportAbortCtrl) state.exportAbortCtrl.abort();
       });
 
       // Drag and drop video file onto stage
@@ -3168,13 +3699,19 @@
         el.canvas.style.cursor = active ? 'pointer' : 'crosshair';
       }
 
-      function keepMainSubjectOnly() {
+      async function keepMainSubjectOnly() {
         if (state.faceTracks.length === 0) {
           showToast('請先點擊「掃描整支影片並分群人臉」建立人物軌道', 'warn');
           return;
         }
-        if (state.faceTracks.some(tr => tr.manual) &&
-            !confirm('「只留主角清晰」會重新判定所有人物，取代手動人臉設定。確定繼續？')) return;
+        if (state.faceTracks.some(tr => tr.manual)) {
+          const ok = await StudioShared.confirmDialog({
+            title: '只留主角清晰',
+            message: '「只留主角清晰」會重新判定所有人物，取代手動人臉設定。確定繼續？',
+            confirmText: '套用主角清晰'
+          });
+          if (!ok) return;
+        }
         // Compute per-track stats so a protagonist split across cuts/turns is kept clear in EVERY segment
         const stats = state.faceTracks.map(tr => {
           const hs = tr.samples.map(b => b.h).sort((a, b) => a - b);
@@ -3371,6 +3908,7 @@
         state.manualMasks = state.manualMasks.filter(m => m.id !== state.selectedMaskId);
         state.selectedMaskId = state.manualMasks[0]?.id || null;
         state.hasUserEdits = true;
+        pushHistory();
         renderManualMasksUI();
         renderTimelineBars();
         renderFrame();
@@ -3466,24 +4004,139 @@
       });
 
       // Style & Export controls
+      function syncStyleControlsUI() {
+        el.styleModeBtns.forEach(b => {
+          const active = b.dataset.styleMode === state.maskStyle;
+          b.classList.toggle('bg-emerald-500/15', active);
+          b.classList.toggle('text-emerald-300', active);
+          b.classList.toggle('border-emerald-500/40', active);
+          b.classList.toggle('bg-slate-900', !active);
+          b.classList.toggle('text-slate-300', !active);
+          b.classList.toggle('border-slate-800', !active);
+        });
+        el.intensityControl.classList.toggle('hidden', state.maskStyle === 'solid' || state.maskStyle === 'sticker');
+        el.solidColorControl.classList.toggle('hidden', state.maskStyle !== 'solid');
+        el.solidColorControl.classList.toggle('flex', state.maskStyle === 'solid');
+        if (el.stickerControl) {
+          el.stickerControl.classList.toggle('hidden', state.maskStyle !== 'sticker');
+          el.stickerControl.classList.toggle('flex', state.maskStyle === 'sticker');
+        }
+        el.emojiBtns.forEach(b => {
+          const active = !state.customStickerImg && b.dataset.emoji === state.stickerEmoji;
+          b.classList.toggle('bg-emerald-500/20', active);
+          b.classList.toggle('border-emerald-400', active);
+          b.classList.toggle('bg-slate-950', !active);
+          b.classList.toggle('border-slate-700', !active);
+        });
+      }
+
       el.styleModeBtns.forEach(btn => {
         btn.addEventListener('click', () => {
           state.maskStyle = btn.dataset.styleMode;
-          el.styleModeBtns.forEach(b => {
-            const active = b.dataset.styleMode === state.maskStyle;
-            b.classList.toggle('bg-emerald-500/15', active);
-            b.classList.toggle('text-emerald-300', active);
-            b.classList.toggle('border-emerald-500/40', active);
-            b.classList.toggle('bg-slate-900', !active);
-            b.classList.toggle('text-slate-300', !active);
-            b.classList.toggle('border-slate-800', !active);
-          });
-          el.intensityControl.classList.toggle('hidden', state.maskStyle === 'solid');
-          el.solidColorControl.classList.toggle('hidden', state.maskStyle !== 'solid');
-          el.solidColorControl.classList.toggle('flex', state.maskStyle === 'solid');
+          syncStyleControlsUI();
+          pushHistory();
           renderFrame();
         });
       });
+
+      el.emojiBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.stickerEmoji = btn.dataset.emoji;
+          state.customStickerImg = null;
+          if (el.btnClearStickerImg) el.btnClearStickerImg.classList.add('hidden');
+          if (el.stickerUploadLabel) el.stickerUploadLabel.textContent = '上傳自訂 PNG / Logo 貼圖';
+          state.maskStyle = 'sticker';
+          syncStyleControlsUI();
+          pushHistory();
+          renderFrame();
+        });
+      });
+
+      if (el.btnUploadSticker) {
+        el.btnUploadSticker.addEventListener('click', () => el.stickerFileInput.click());
+      }
+      if (el.stickerFileInput) {
+        el.stickerFileInput.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          if (state.customStickerUrl) URL.revokeObjectURL(state.customStickerUrl);
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            state.customStickerUrl = url;
+            state.customStickerImg = img;
+            state.maskStyle = 'sticker';
+            el.btnClearStickerImg.classList.remove('hidden');
+            el.stickerUploadLabel.textContent = `已套用：${file.name}`;
+            syncStyleControlsUI();
+            renderFrame();
+            showToast(`已套用自訂貼圖「${file.name}」`, 'success');
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            showToast('無法讀取貼圖檔案，請選擇 PNG / WebP / JPG 圖片', 'error');
+          };
+          img.src = url;
+        });
+      }
+      if (el.btnClearStickerImg) {
+        el.btnClearStickerImg.addEventListener('click', () => {
+          state.customStickerImg = null;
+          if (state.customStickerUrl) { URL.revokeObjectURL(state.customStickerUrl); state.customStickerUrl = null; }
+          el.btnClearStickerImg.classList.add('hidden');
+          el.stickerUploadLabel.textContent = '上傳自訂 PNG / Logo 貼圖';
+          syncStyleControlsUI();
+          renderFrame();
+        });
+      }
+
+      // Audio Bleep / Mute buttons
+      function addAudioPrivacyMask(mode) {
+        const start = Number(clamp(state.currentTime, 0, Math.max(0, state.duration - 0.2)).toFixed(2));
+        const end = Number(clamp(start + 1.5, Math.min(state.duration, start + 0.2), state.duration).toFixed(2));
+        state.audioMasks.push({
+          id: `am-${state.nextAudioMaskNum++}`,
+          start,
+          end,
+          mode,
+          label: `${mode === 'bleep' ? '嗶聲' : '靜音'} #${state.audioMasks.length + 1}`,
+          enabled: true
+        });
+        state.hasUserEdits = true;
+        pushHistory();
+        renderAudioMasksUI();
+        renderTimelineBars();
+        showToast(`已於 ${formatTime(start)}–${formatTime(end)} 加入人聲${mode === 'bleep' ? '嗶聲' : '局部靜音'}`, 'success');
+      }
+      if (el.btnAddAudioBleep) el.btnAddAudioBleep.addEventListener('click', () => addAudioPrivacyMask('bleep'));
+      if (el.btnAddAudioMute) el.btnAddAudioMute.addEventListener('click', () => addAudioPrivacyMask('mute'));
+
+      // Undo / Redo buttons
+      if (el.btnUndo) el.btnUndo.addEventListener('click', () => {
+        const snap = history.undo();
+        if (snap) { applyHistorySnapshot(snap); showToast('已復原上一步', 'info'); }
+      });
+      if (el.btnRedo) el.btnRedo.addEventListener('click', () => {
+        const snap = history.redo();
+        if (snap) { applyHistorySnapshot(snap); showToast('已重做', 'info'); }
+      });
+
+      // Cross-Tool Handoff
+      async function handoffTo(targetTool, label) {
+        if (!state.lastExportBlob) {
+          showToast('請先匯出遮蔽後的影片再傳送', 'info');
+          return;
+        }
+        try {
+          showToast(`正在將影片傳送至 ${label}…`, 'info');
+          await StudioShared.sendToTool(targetTool, state.lastExportBlob, state.lastExportName || 'privacy_blurred.webm', 'PrivacyBlur Studio');
+        } catch (err) {
+          showToast('跨工具傳送失敗，請直接下載檔案後手動匯入', 'error');
+        }
+      }
+      if (el.btnSendToDualCut) el.btnSendToDualCut.addEventListener('click', () => handoffTo('dualcut', 'DualCut Pro Studio'));
+      if (el.btnSendToAutoCut) el.btnSendToAutoCut.addEventListener('click', () => handoffTo('autocut', 'AutoCut Studio'));
 
       el.sliderIntensity.addEventListener('input', (e) => {
         state.intensity = Number(e.target.value);
@@ -3509,6 +4162,7 @@
           state.solidColor = btn.dataset.solidColor;
           el.inputSolidColor.value = state.solidColor;
           updateSolidColorSwatchUI();
+          pushHistory();
           renderFrame();
         });
       });
@@ -3541,11 +4195,23 @@
         state.keepAudio = e.target.checked;
       });
 
-      // Keyboard shortcuts
+      // Keyboard shortcuts (including Undo/Redo)
       window.addEventListener('keydown', (e) => {
         if (state.activeJob) return;
         const active = document.activeElement;
         if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.isContentEditable)) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          const snap = e.shiftKey ? history.redo() : history.undo();
+          if (snap) { applyHistorySnapshot(snap); showToast(e.shiftKey ? '已重做' : '已復原上一步', 'info'); }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          const snap = history.redo();
+          if (snap) { applyHistorySnapshot(snap); showToast('已重做', 'info'); }
+          return;
+        }
         if (e.code === 'Space') {
           if (active && ['BUTTON', 'A'].includes(active.tagName)) return;
           e.preventDefault();
@@ -3568,6 +4234,7 @@
 
       // Cleanup object URLs & warn before leaving unsaved work
       window.addEventListener('pagehide', () => {
+        stopPreviewBleep();
         if (state.currentVideoUrl) {
           URL.revokeObjectURL(state.currentVideoUrl);
           state.currentVideoUrl = null;
@@ -3576,24 +4243,31 @@
           URL.revokeObjectURL(state.lastExportUrl);
           state.lastExportUrl = null;
         }
-      });
-
-      window.addEventListener('beforeunload', (e) => {
-        if (state.activeJob || state.mode === 'video' || state.hasUserEdits) {
-          e.preventDefault();
-          e.returnValue = '';
+        if (state.customStickerUrl) {
+          URL.revokeObjectURL(state.customStickerUrl);
+          state.customStickerUrl = null;
         }
       });
+
+      StudioShared.installBeforeUnload(() => state.activeJob || state.mode === 'video' || state.hasUserEdits);
 
       // ============================================================
       // 15. Boot
       // ============================================================
-      window.addEventListener('load', () => {
+      window.addEventListener('load', async () => {
         lucide.createIcons();
         const mimeInfo = getSupportedExportMime();
         el.exportFormatBadge.textContent = mimeInfo ? mimeInfo.label : '不支援匯出';
-        loadDemoScene();
+        renderAudioMasksUI();
         initFaceDetector();
+        const handoff = await StudioShared.receiveHandoff();
+        if (handoff && handoff.file) {
+          handleVideoFile(handoff.file);
+          showToast(`已從 ${handoff.sourceLabel} 接力匯入「${handoff.file.name}」`, 'success');
+        } else {
+          loadDemoScene();
+          history.reset(captureHistorySnapshot());
+        }
       });
     })();
   </script>

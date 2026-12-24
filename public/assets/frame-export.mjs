@@ -50,8 +50,36 @@ export async function mixShot(shot, block, time, signal) {
   if (stop >= shot.end) await shot.packets.return();
 }
 
+export function applyAudioMasks(block, blockStartTime, audioMasks) {
+  const active = (audioMasks || []).filter(m => m && m.enabled !== false && m.end > m.start);
+  if (!active.length) return;
+  const sr = block.sampleRate || sampleRate;
+  const left = block.getChannelData(0);
+  const right = block.numberOfChannels > 1 ? block.getChannelData(1) : null;
+  const blockEnd = blockStartTime + block.length / sr;
+  const overlapping = active.filter(m => m.end > blockStartTime && m.start < blockEnd);
+  if (!overlapping.length) return;
+  const fade = 0.008;
+  for (let i = 0; i < block.length; i++) {
+    const t = blockStartTime + i / sr;
+    let matched = null;
+    for (let k = 0; k < overlapping.length; k++) {
+      const m = overlapping[k];
+      if (t >= m.start && t <= m.end) { matched = m; break; }
+    }
+    if (!matched) continue;
+    const edge = Math.max(0, Math.min(1, (t - matched.start) / fade, (matched.end - t) / fade));
+    const keep = 1 - edge;
+    const tone = matched.mode === 'bleep'
+      ? edge * 0.28 * Math.sin(2 * Math.PI * (matched.freq || 1000) * t)
+      : 0;
+    left[i] = left[i] * keep + tone;
+    if (right) right[i] = right[i] * keep + tone;
+  }
+}
+
 export async function encodeTimeline({ canvas, fps, mime, bitrate, start, duration, shots, muted,
-  bgm, signal, draw, progress }) {
+  bgm, audioMasks, signal, draw, progress }) {
   const end = start + duration;
   const mp4 = mime.startsWith('video/mp4');
   const codec = mp4 ? 'avc' : 'vp8';
@@ -142,7 +170,9 @@ export async function encodeTimeline({ canvas, fps, mime, bitrate, start, durati
       if (audio && audioPos < samples && audioPos < (i + 1) * sampleRate / fps) {
         const length = Math.min(samples - audioPos, sampleRate / 4);
         const block = new AudioBuffer({ length, sampleRate, numberOfChannels: 2 });
-        for (const shot of sounds) await mixShot(shot, block, start + audioPos / sampleRate, signal);
+        const blockTime = start + audioPos / sampleRate;
+        for (const shot of sounds) await mixShot(shot, block, blockTime, signal);
+        if (audioMasks && audioMasks.length) applyAudioMasks(block, blockTime, audioMasks);
         await audio.add(block);
         audioPos += length;
       }

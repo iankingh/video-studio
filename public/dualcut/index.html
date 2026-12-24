@@ -11,6 +11,7 @@
   <script src="../assets/media.js?v=flow1"></script>
   <script src="../assets/timeline.js?v=flow1"></script>
   <script src="../assets/recording.js?v=flow1"></script>
+  <script src="../assets/studio-shared.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -97,6 +98,8 @@
   <!-- Hidden File Inputs -->
   <input id="fileInputMulti" type="file" accept="video/*" multiple class="hidden">
   <input id="fileInputBgm" type="file" accept="audio/*" class="hidden">
+  <input id="fileInputSrt" type="file" accept=".srt,text/plain" class="hidden">
+  <input id="fileInputProject" type="file" accept=".json,application/json" class="hidden">
 
   <!-- Top Navigation Header -->
   <header class="sticky top-0 z-30 bg-studio-panel/95 backdrop-blur border-b border-studio-border px-4 py-2.5">
@@ -112,16 +115,42 @@
           <div class="flex items-center gap-2">
             <h1 class="text-base font-bold tracking-tight text-slate-100 leading-tight">DualCut Pro Studio</h1>
             <span id="headerClipCount" class="px-1.5 py-0.5 rounded bg-blue-600/20 border border-blue-500/30 text-[10px] font-mono text-blue-300">0 片段</span>
+            <nav aria-label="工具快速切換" class="hidden xl:inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-studio-bg border border-studio-border text-[11px]">
+              <a href="../privacyblur/" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-100 transition">人臉遮蔽</a>
+              <span class="px-2 py-0.5 rounded-md bg-blue-600/25 text-blue-300 font-semibold">剪輯合併</span>
+              <a href="../autocut/" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-100 transition">自動剪片</a>
+            </nav>
           </div>
           <p class="text-xs text-slate-400">多片段剪輯、字幕與配樂 · 影片不上傳</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="btnUndo" type="button" disabled aria-label="復原" title="復原 (Ctrl+Z)"
+          class="inline-flex items-center justify-center w-9 h-9 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-slate-200 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed">
+          <i data-lucide="undo-2" class="w-4 h-4"></i>
+        </button>
+        <button id="btnRedo" type="button" disabled aria-label="重做" title="重做 (Ctrl+Y)"
+          class="inline-flex items-center justify-center w-9 h-9 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-slate-200 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed">
+          <i data-lucide="redo-2" class="w-4 h-4"></i>
+        </button>
+
         <button id="btnLoadDemo" type="button"
           class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
           <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
           <span>載入 3 段範例</span>
+        </button>
+
+        <button id="btnExportProject" type="button" aria-label="儲存專案" title="匯出剪輯設定與字幕為 JSON 專案檔"
+          class="inline-flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          <i data-lucide="save" class="w-4 h-4 text-emerald-400"></i>
+          <span class="hidden md:inline">存專案</span>
+        </button>
+
+        <button id="btnImportProject" type="button" aria-label="載入專案" title="載入之前匯出的 JSON 專案檔"
+          class="inline-flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer">
+          <i data-lucide="folder-open" class="w-4 h-4 text-amber-400"></i>
+          <span class="hidden md:inline">讀專案</span>
         </button>
 
         <button id="btnSnapshot" type="button" aria-label="截圖"
@@ -427,23 +456,52 @@
               </div>
             </div>
 
-            <div class="flex items-center justify-between pt-1">
+            <div class="flex flex-wrap items-center gap-3 pt-1">
               <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
                 <input id="checkOverlayBg" type="checkbox" checked class="rounded border-studio-border bg-studio-bg text-purple-500">
-                <span>加上半透明黑底</span>
+                <span>半透明黑底</span>
               </label>
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                <input id="checkOverlayStroke" type="checkbox" checked class="rounded border-studio-border bg-studio-bg text-purple-500">
+                <span>黑色描邊</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                <input id="checkOverlayShadow" type="checkbox" checked class="rounded border-studio-border bg-studio-bg text-purple-500">
+                <span>文字陰影</span>
+              </label>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button id="btnCancelOverlayEdit" type="button"
+                class="hidden px-2.5 py-1.5 rounded-lg bg-studio-bg hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-300 transition cursor-pointer">
+                取消編輯
+              </button>
               <button id="btnAddOverlay" type="button"
                 class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white transition cursor-pointer">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>加入軌道</span>
+                <span id="btnAddOverlayLabel">加入軌道</span>
               </button>
             </div>
+          </div>
+
+          <!-- SRT Import / Export -->
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnImportSrt" type="button"
+              class="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer">
+              <i data-lucide="file-up" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span>匯入 .srt 字幕</span>
+            </button>
+            <button id="btnExportSrt" type="button"
+              class="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+              <i data-lucide="file-down" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>匯出 .srt 字幕</span>
+            </button>
           </div>
 
           <!-- Active Overlays List -->
           <div class="space-y-2">
             <div class="flex items-center justify-between text-[11px] text-slate-400">
-              <span>已加入的文字軌道</span>
+              <span>已加入的文字軌道（點「編輯」可原地修改）</span>
               <span id="overlayCountLabel" class="font-mono">0 則</span>
             </div>
             <div id="overlayListContainer" class="space-y-2 max-h-[210px] overflow-y-auto">
@@ -797,6 +855,16 @@
             <span>下載合併影片</span>
           </a>
         </div>
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-studio-border">
+          <button id="btnSendToPrivacyBlur" type="button"
+            class="py-1.5 px-2.5 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-emerald-300 transition cursor-pointer">
+            送進 PrivacyBlur 遮臉
+          </button>
+          <button id="btnSendToAutoCut" type="button"
+            class="py-1.5 px-2.5 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-amber-300 transition cursor-pointer">
+            送進 AutoCut 自動剪片
+          </button>
+        </div>
       </div>
 
       <div id="modalActionRow" class="flex justify-end">
@@ -858,8 +926,14 @@
         currentTime: 0,
         lastFrameTs: 0,
         rafId: null,
-        exportedUrl: null
+        exportedUrl: null,
+        exportedBlob: null,
+        exportedName: '',
+        editingOverlayId: null
       };
+
+      const dcHistory = StudioShared.createHistory(40);
+      let isRestoringHistory = false;
 
       // ==========================================
       // 2. DOM References
@@ -869,8 +943,14 @@
         bgmAudioEl: document.getElementById('bgmAudioEl'),
         fileInputMulti: document.getElementById('fileInputMulti'),
         fileInputBgm: document.getElementById('fileInputBgm'),
+        fileInputSrt: document.getElementById('fileInputSrt'),
+        fileInputProject: document.getElementById('fileInputProject'),
         headerClipCount: document.getElementById('headerClipCount'),
 
+        btnUndo: document.getElementById('btnUndo'),
+        btnRedo: document.getElementById('btnRedo'),
+        btnExportProject: document.getElementById('btnExportProject'),
+        btnImportProject: document.getElementById('btnImportProject'),
         btnLoadDemo: document.getElementById('btnLoadDemo'),
         btnHeroDemo: document.getElementById('btnHeroDemo'),
         btnHeroUpload: document.getElementById('btnHeroUpload'),
@@ -930,9 +1010,18 @@
         inputOverlaySize: document.getElementById('inputOverlaySize'),
         inputOverlayColor: document.getElementById('inputOverlayColor'),
         checkOverlayBg: document.getElementById('checkOverlayBg'),
+        checkOverlayStroke: document.getElementById('checkOverlayStroke'),
+        checkOverlayShadow: document.getElementById('checkOverlayShadow'),
+        btnCancelOverlayEdit: document.getElementById('btnCancelOverlayEdit'),
         btnAddOverlay: document.getElementById('btnAddOverlay'),
+        btnAddOverlayLabel: document.getElementById('btnAddOverlayLabel'),
+        btnImportSrt: document.getElementById('btnImportSrt'),
+        btnExportSrt: document.getElementById('btnExportSrt'),
         overlayCountLabel: document.getElementById('overlayCountLabel'),
         overlayListContainer: document.getElementById('overlayListContainer'),
+
+        btnSendToPrivacyBlur: document.getElementById('btnSendToPrivacyBlur'),
+        btnSendToAutoCut: document.getElementById('btnSendToAutoCut'),
 
         btnUploadBgm: document.getElementById('btnUploadBgm'),
         btnGenBgm: document.getElementById('btnGenBgm'),
@@ -1348,6 +1437,7 @@
         pausePlayback();
         const [item] = state.clips.splice(idx, 1);
         state.clips.splice(target, 0, item);
+        pushHistory();
         updateAllUI();
         renderFrameAt(state.currentTime);
       }
@@ -1441,14 +1531,110 @@
         } else {
           state.clips.reverse();
         }
+        pushHistory();
         updateAllUI();
         renderFrameAt(state.currentTime);
         showToast('已交換影片片段順序', 'success');
       }
 
       // ==========================================
-      // 7. Text Overlays & BGM Audio
+      // 7. Text Overlays, SRT, Project JSON & History
       // ==========================================
+      function captureHistorySnapshot() {
+        return {
+          clipsMeta: state.clips.map(c => ({
+            id: c.id, name: c.name, start: c.start, end: c.end,
+            volume: c.volume, muted: c.muted, speed: c.speed, fit: c.fit,
+            filterPreset: c.filterPreset, brightness: c.brightness,
+            contrast: c.contrast, saturate: c.saturate, rotate: c.rotate, flipH: c.flipH
+          })),
+          overlays: state.overlays,
+          mergeMode: state.mergeMode,
+          transition: state.transition,
+          transitionDuration: state.transitionDuration,
+          width: state.width,
+          height: state.height,
+          fps: state.fps
+        };
+      }
+
+      function pushHistory() {
+        if (isRestoringHistory) return;
+        dcHistory.push(captureHistorySnapshot());
+      }
+
+      function applyHistorySnapshot(snap) {
+        if (!snap) return;
+        isRestoringHistory = true;
+        try {
+          pausePlayback();
+          const byId = new Map(state.clips.map(c => [c.id, c]));
+          if (snap.clipsMeta && snap.clipsMeta.length) {
+            const reordered = [];
+            snap.clipsMeta.forEach(meta => {
+              const clip = byId.get(meta.id);
+              if (clip) {
+                Object.assign(clip, meta);
+                reordered.push(clip);
+              }
+            });
+            // Keep any currently loaded clips not present in older snapshot at the end if needed
+            if (reordered.length === state.clips.length) {
+              state.clips = reordered;
+            } else {
+              reordered.forEach(c => {
+                const existing = byId.get(c.id);
+                if (existing) Object.assign(existing, c);
+              });
+            }
+          }
+          state.overlays = snap.overlays || [];
+          state.mergeMode = snap.mergeMode || 'concat';
+          state.transition = snap.transition || 'none';
+          state.transitionDuration = snap.transitionDuration ?? 0.6;
+          state.width = snap.width || 1280;
+          state.height = snap.height || 720;
+          state.fps = snap.fps || 30;
+          cancelEditOverlay();
+          updateAllUI();
+          renderFrameAt(state.currentTime);
+        } finally {
+          isRestoringHistory = false;
+        }
+      }
+
+      dcHistory.onChange(({ canUndo, canRedo }) => {
+        if (els.btnUndo) els.btnUndo.disabled = !canUndo;
+        if (els.btnRedo) els.btnRedo.disabled = !canRedo;
+      });
+
+      function cancelEditOverlay() {
+        state.editingOverlayId = null;
+        if (els.btnAddOverlayLabel) els.btnAddOverlayLabel.textContent = '加入軌道';
+        if (els.btnCancelOverlayEdit) els.btnCancelOverlayEdit.classList.add('hidden');
+      }
+
+      function startEditOverlay(id) {
+        const ov = state.overlays.find(o => o.id === id);
+        if (!ov) return;
+        state.editingOverlayId = id;
+        els.inputOverlayText.value = ov.text;
+        els.inputOverlayStart.value = ov.start.toFixed(1);
+        els.inputOverlayEnd.value = ov.end.toFixed(1);
+        els.selectOverlayPos.value = ov.pos;
+        els.inputOverlaySize.value = String(ov.size);
+        els.inputOverlayColor.value = ov.color;
+        els.checkOverlayBg.checked = ov.hasBg !== false;
+        els.checkOverlayStroke.checked = ov.hasStroke !== false;
+        els.checkOverlayShadow.checked = ov.hasShadow !== false;
+        els.btnAddOverlayLabel.textContent = '儲存修改';
+        els.btnCancelOverlayEdit.classList.remove('hidden');
+        els.inputOverlayText.focus();
+        pausePlayback();
+        renderFrameAt(ov.start);
+        renderOverlayList();
+      }
+
       function addTextOverlay() {
         const text = els.inputOverlayText.value.trim();
         if (!text) {
@@ -1457,27 +1643,172 @@
         }
         const start = Math.max(0, parseFloat(els.inputOverlayStart.value) || 0);
         const end = Math.max(start + 0.2, parseFloat(els.inputOverlayEnd.value) || start + 2.5);
-        const overlay = {
-          id: nextOverlayUid++,
+        const payload = {
           text,
           start,
           end,
           pos: els.selectOverlayPos.value,
           size: Math.max(16, Math.min(100, parseInt(els.inputOverlaySize.value, 10) || 40)),
           color: els.inputOverlayColor.value || '#FFFFFF',
-          hasBg: els.checkOverlayBg.checked
+          hasBg: els.checkOverlayBg.checked,
+          hasStroke: els.checkOverlayStroke.checked,
+          hasShadow: els.checkOverlayShadow.checked
         };
-        state.overlays.push(overlay);
+        if (state.editingOverlayId !== null) {
+          const target = state.overlays.find(o => o.id === state.editingOverlayId);
+          if (target) {
+            Object.assign(target, payload);
+            cancelEditOverlay();
+            els.inputOverlayText.value = '';
+            pushHistory();
+            updateAllUI();
+            renderFrameAt(state.currentTime);
+            showToast(`已更新字幕：「${text}」`, 'success');
+            return;
+          }
+        }
+        state.overlays.push({ id: nextOverlayUid++, ...payload });
         els.inputOverlayText.value = '';
+        pushHistory();
         updateAllUI();
         renderFrameAt(state.currentTime);
         showToast(`已加入文字軌：「${text}」`, 'success');
       }
 
       function removeTextOverlay(id) {
+        if (state.editingOverlayId === id) cancelEditOverlay();
         state.overlays = state.overlays.filter(o => o.id !== id);
+        pushHistory();
         updateAllUI();
         renderFrameAt(state.currentTime);
+      }
+
+      async function importSrtFile(file) {
+        if (!file) return;
+        const text = await file.text();
+        const cues = StudioShared.parseSrt(text);
+        if (!cues.length) {
+          showToast('找不到有效的 SRT 字幕內容，請檢查檔案格式', 'error');
+          return;
+        }
+        cues.forEach(cue => {
+          state.overlays.push({
+            id: nextOverlayUid++,
+            text: cue.text,
+            start: cue.start,
+            end: cue.end,
+            pos: els.selectOverlayPos.value || 'bottom',
+            size: Math.max(16, Math.min(100, parseInt(els.inputOverlaySize.value, 10) || 40)),
+            color: els.inputOverlayColor.value || '#FFFFFF',
+            hasBg: els.checkOverlayBg.checked,
+            hasStroke: els.checkOverlayStroke.checked,
+            hasShadow: els.checkOverlayShadow.checked
+          });
+        });
+        pushHistory();
+        updateAllUI();
+        renderFrameAt(state.currentTime);
+        showToast(`已從「${file.name}」匯入 ${cues.length} 則字幕`, 'success');
+      }
+
+      function exportSrtFile() {
+        if (!state.overlays.length) {
+          showToast('尚未加入任何字幕可匯出', 'info');
+          return;
+        }
+        const srt = StudioShared.stringifySrt(state.overlays);
+        const blob = new Blob([srt], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `DualCut_Subtitles_${Date.now()}.srt`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`已匯出 ${state.overlays.length} 則 SRT 字幕`, 'success');
+      }
+
+      function exportProjectJson() {
+        const payload = {
+          tool: 'DualCut Pro Studio',
+          version: 1,
+          savedAt: new Date().toISOString(),
+          settings: {
+            mergeMode: state.mergeMode,
+            transition: state.transition,
+            transitionDuration: state.transitionDuration,
+            width: state.width,
+            height: state.height,
+            fps: state.fps
+          },
+          clips: state.clips.map(c => ({
+            name: c.name, start: c.start, end: c.end,
+            volume: c.volume, muted: c.muted, speed: c.speed, fit: c.fit,
+            filterPreset: c.filterPreset, brightness: c.brightness,
+            contrast: c.contrast, saturate: c.saturate, rotate: c.rotate, flipH: c.flipH
+          })),
+          overlays: state.overlays.map(({ id, ...rest }) => rest)
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `DualCut_Project_${Date.now()}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('已匯出專案設定檔（JSON），之後可重新載入素材並匯入此檔續編', 'success');
+      }
+
+      async function importProjectJson(file) {
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          if (!data || data.tool !== 'DualCut Pro Studio') {
+            showToast('這不是有效的 DualCut 專案檔', 'error');
+            return;
+          }
+          if (data.settings) {
+            state.mergeMode = data.settings.mergeMode || state.mergeMode;
+            state.transition = data.settings.transition || state.transition;
+            state.transitionDuration = data.settings.transitionDuration ?? state.transitionDuration;
+            state.width = data.settings.width || state.width;
+            state.height = data.settings.height || state.height;
+            state.fps = data.settings.fps || state.fps;
+          }
+          if (Array.isArray(data.overlays)) {
+            state.overlays = data.overlays.map(ov => ({ id: nextOverlayUid++, ...ov }));
+          }
+          let matched = 0;
+          if (Array.isArray(data.clips) && state.clips.length) {
+            data.clips.forEach((meta, idx) => {
+              const target = state.clips.find(c => c.name === meta.name) || state.clips[idx];
+              if (!target) return;
+              target.start = Math.max(0, Math.min(target.duration - 0.1, meta.start ?? 0));
+              target.end = Math.max(target.start + 0.1, Math.min(target.duration, meta.end ?? target.duration));
+              target.volume = meta.volume ?? target.volume;
+              target.muted = Boolean(meta.muted);
+              target.speed = meta.speed ?? 1;
+              target.fit = meta.fit || 'contain';
+              target.filterPreset = meta.filterPreset || 'none';
+              target.brightness = meta.brightness ?? 100;
+              target.contrast = meta.contrast ?? 100;
+              target.saturate = meta.saturate ?? 100;
+              target.rotate = meta.rotate ?? 0;
+              target.flipH = Boolean(meta.flipH);
+              matched++;
+            });
+          }
+          pushHistory();
+          updateAllUI();
+          renderFrameAt(state.currentTime);
+          showToast(
+            state.clips.length
+              ? `已載入專案檔（套用 ${matched} 段影片設定與 ${state.overlays.length} 則字幕）`
+              : `已載入專案設定與 ${state.overlays.length} 則字幕，匯入影片即可續編`,
+            'success'
+          );
+        } catch (err) {
+          showToast('讀取專案檔失敗，請確認 JSON 格式正確', 'error');
+        }
       }
 
       let bgmLoadGen = 0;
@@ -1894,12 +2225,24 @@
             ctx.fill();
           }
 
-          ctx.shadowColor = 'rgba(0,0,0,0.65)';
-          ctx.shadowBlur = 8;
+          if (ov.hasShadow !== false) {
+            ctx.shadowColor = 'rgba(0,0,0,0.75)';
+            ctx.shadowBlur = Math.round(8 * scale);
+          } else {
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+          }
           ctx.fillStyle = ov.color;
           const startY = y - totalTextH / 2 + lineHeight / 2;
           lines.forEach((line, idx) => {
-            ctx.fillText(line, x, startY + idx * lineHeight);
+            const ly = startY + idx * lineHeight;
+            if (ov.hasStroke) {
+              ctx.lineWidth = Math.max(2, Math.round(fontSize * 0.14));
+              ctx.lineJoin = 'round';
+              ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+              ctx.strokeText(line, x, ly);
+            }
+            ctx.fillText(line, x, ly);
           });
           ctx.restore();
         });
@@ -2239,9 +2582,12 @@
           }
           if (state.exportedUrl) URL.revokeObjectURL(state.exportedUrl);
           state.exportedUrl = URL.createObjectURL(blob);
+          state.exportedBlob = blob;
 
           const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
           const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
+          const outName = `${shorts ? "Shorts" : "DualCut_Pro"}_${Date.now()}.${ext}`;
+          state.exportedName = outName;
 
           els.modalSpinner.classList.add('hidden');
           els.modalTitle.lastElementChild.textContent = shorts ? 'Shorts 快剪完成！' : '影片合併完成！';
@@ -2253,7 +2599,7 @@
           els.exportedPreviewVideo.src = state.exportedUrl;
           els.exportFileMeta.textContent = `${ext.toUpperCase()} · ${sizeMB} MB · ${formatShortTime(outputDuration)}`;
           els.btnDownloadResult.href = state.exportedUrl;
-          els.btnDownloadResult.download = `${shorts ? "Shorts" : "DualCut_Pro"}_${Date.now()}.${ext}`;
+          els.btnDownloadResult.download = outName;
           els.exportResultBox.classList.remove('hidden');
           showToast(`影片匯出成功（${sizeMB} MB）`, 'success');
         } catch (err) {
@@ -2318,6 +2664,8 @@
         els.btnSnapshot.disabled = !hasAny;
         els.btnSwapClips.disabled = state.clips.length < 2;
         els.btnExport.disabled = !hasAny;
+        if (els.btnExportProject) els.btnExportProject.disabled = !hasAny && state.overlays.length === 0;
+        if (els.btnExportSrt) els.btnExportSrt.disabled = state.overlays.length === 0;
         els.shortsHead.disabled = !hasAny;
         els.btnPlayPause.disabled = !hasAny;
         els.btnJumpStart.disabled = !hasAny;
@@ -2392,18 +2740,27 @@
           return;
         }
         const posMap = { bottom: '底部', center: '中央', topLeft: '左上', topRight: '右上' };
-        els.overlayListContainer.innerHTML = state.overlays.map(ov => `
-          <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-studio-card/70 border border-studio-border">
+        els.overlayListContainer.innerHTML = state.overlays.map(ov => {
+          const isEditing = ov.id === state.editingOverlayId;
+          return `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border transition ${isEditing ? 'bg-purple-500/15 border-purple-500/50' : 'bg-studio-card/70 border-studio-border'}">
             <div class="min-w-0">
               <div class="text-xs font-medium text-slate-100 truncate">${escapeHtml(ov.text)}</div>
               <div class="text-[10px] font-mono text-slate-400">${formatShortTime(ov.start)} → ${formatShortTime(ov.end)} · ${posMap[ov.pos] || ov.pos} · ${ov.size}px</div>
             </div>
-            <button type="button" data-del-overlay="${ov.id}" aria-label="刪除字幕" title="刪除字幕"
-              class="p-1.5 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-edit-overlay="${ov.id}" aria-label="編輯字幕" title="編輯字幕"
+                class="p-1.5 rounded text-slate-300 hover:text-purple-300 hover:bg-purple-500/15 cursor-pointer">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-del-overlay="${ov.id}" aria-label="刪除字幕" title="刪除字幕"
+                class="p-1.5 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
 
       function renderBgmUI() {
@@ -2634,11 +2991,17 @@
       els.btnExport.addEventListener('click', () => startExport());
       els.shortsHead.addEventListener('click', () => startExport(0));
       els.shortsHere.addEventListener('click', () => startExport(state.currentTime));
-      els.btnResetAll.addEventListener('click', () => {
+      els.btnResetAll.addEventListener('click', async () => {
         if (state.isExporting) return;
         const hasWorkspaceContent = state.clips.length > 0 || state.overlays.length > 0 || state.bgm.loaded;
-        if (hasWorkspaceContent && !confirm('確定要清除所有影片片段、字幕與背景配樂嗎？')) {
-          return;
+        if (hasWorkspaceContent) {
+          const ok = await StudioShared.confirmDialog({
+            title: '重置工作區',
+            message: '確定要清除所有影片片段、字幕與背景配樂嗎？',
+            confirmText: '全部清除',
+            danger: true
+          });
+          if (!ok) return;
         }
         state.loadGen++;
         pausePlayback();
@@ -2646,14 +3009,17 @@
         state.clips = [];
         state.selectedClipId = null;
         state.overlays = [];
+        cancelEditOverlay();
         if (state.bgm.loaded) removeBgm();
         if (state.exportedUrl) {
           URL.revokeObjectURL(state.exportedUrl);
           state.exportedUrl = null;
+          state.exportedBlob = null;
           els.exportedPreviewVideo.removeAttribute('src');
           els.exportedPreviewVideo.load();
         }
         state.currentTime = 0;
+        dcHistory.reset(captureHistorySnapshot());
         updateAllUI();
         renderFrameAt(0);
         showToast('已重置所有素材、字幕與設定', 'info');
@@ -2690,7 +3056,7 @@
         els.sliderStart.value = clip.start.toFixed(2);
         updateTrimSliderPreview(clip);
       });
-      els.sliderStart.addEventListener('change', () => updateAllUI());
+      els.sliderStart.addEventListener('change', () => { pushHistory(); updateAllUI(); });
 
       els.sliderEnd.addEventListener('input', () => {
         const clip = getSelectedClip();
@@ -2699,7 +3065,7 @@
         els.sliderEnd.value = clip.end.toFixed(2);
         updateTrimSliderPreview(clip);
       });
-      els.sliderEnd.addEventListener('change', () => updateAllUI());
+      els.sliderEnd.addEventListener('change', () => { pushHistory(); updateAllUI(); });
 
       function getSelectedClipSourceTime(clip) {
         const layout = computeTimelineLayout();
@@ -2825,12 +3191,56 @@
         renderFrameAt(state.currentTime);
       });
 
-      // Text Overlays
+      // Text Overlays, SRT, Project JSON, Undo/Redo & Handoff
       els.btnAddOverlay.addEventListener('click', addTextOverlay);
+      els.btnCancelOverlayEdit.addEventListener('click', () => {
+        cancelEditOverlay();
+        els.inputOverlayText.value = '';
+        renderOverlayList();
+      });
       els.overlayListContainer.addEventListener('click', e => {
+        const editBtn = e.target.closest('button[data-edit-overlay]');
+        if (editBtn) { startEditOverlay(parseInt(editBtn.dataset.editOverlay, 10)); return; }
         const btn = e.target.closest('button[data-del-overlay]');
         if (btn) removeTextOverlay(parseInt(btn.dataset.delOverlay, 10));
       });
+      els.btnImportSrt.addEventListener('click', () => els.fileInputSrt.click());
+      els.fileInputSrt.addEventListener('change', e => {
+        if (e.target.files?.[0]) importSrtFile(e.target.files[0]);
+        e.target.value = '';
+      });
+      els.btnExportSrt.addEventListener('click', exportSrtFile);
+
+      els.btnExportProject.addEventListener('click', exportProjectJson);
+      els.btnImportProject.addEventListener('click', () => els.fileInputProject.click());
+      els.fileInputProject.addEventListener('change', e => {
+        if (e.target.files?.[0]) importProjectJson(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      els.btnUndo.addEventListener('click', () => {
+        const snap = dcHistory.undo();
+        if (snap) { applyHistorySnapshot(snap); showToast('已復原上一步', 'info'); }
+      });
+      els.btnRedo.addEventListener('click', () => {
+        const snap = dcHistory.redo();
+        if (snap) { applyHistorySnapshot(snap); showToast('已重做', 'info'); }
+      });
+
+      async function handoffDualCut(targetTool, label) {
+        if (!state.exportedBlob) {
+          showToast('請先匯出影片再傳送', 'info');
+          return;
+        }
+        try {
+          showToast(`正在將影片傳送至 ${label}…`, 'info');
+          await StudioShared.sendToTool(targetTool, state.exportedBlob, state.exportedName || 'DualCut_Pro.webm', 'DualCut Pro Studio');
+        } catch (_) {
+          showToast('跨工具傳送失敗，請直接下載檔案後手動匯入', 'error');
+        }
+      }
+      els.btnSendToPrivacyBlur.addEventListener('click', () => handoffDualCut('privacyblur', 'PrivacyBlur Studio'));
+      els.btnSendToAutoCut.addEventListener('click', () => handoffDualCut('autocut', 'AutoCut Studio'));
 
       // BGM Audio
       els.btnUploadBgm.addEventListener('click', () => els.fileInputBgm.click());
@@ -2949,9 +3359,22 @@
           }
           return;
         }
-        if (state.isExporting || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (state.isExporting) return;
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
         if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          const snap = e.shiftKey ? dcHistory.redo() : dcHistory.undo();
+          if (snap) { applyHistorySnapshot(snap); showToast(e.shiftKey ? '已重做' : '已復原上一步', 'info'); }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          const snap = dcHistory.redo();
+          if (snap) { applyHistorySnapshot(snap); showToast('已重做', 'info'); }
+          return;
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.code === 'Space') {
           e.preventDefault();
           if (state.isPlaying) pausePlayback();
@@ -2970,12 +3393,7 @@
         }
       });
 
-      window.addEventListener('beforeunload', e => {
-        if (state.isExporting || state.clips.length > 0 || state.overlays.length > 0 || state.bgm.loaded) {
-          e.preventDefault();
-          e.returnValue = '';
-        }
-      });
+      StudioShared.installBeforeUnload(() => state.isExporting || state.clips.length > 0 || state.overlays.length > 0 || state.bgm.loaded);
 
       window.addEventListener('pagehide', () => {
         if (state.exportedUrl) {
@@ -3003,7 +3421,14 @@
       // ==========================================
       if (window.lucide) window.lucide.createIcons();
       measureTrackLane();
+      dcHistory.reset(captureHistorySnapshot());
       updateAllUI();
+      StudioShared.receiveHandoff().then(handoff => {
+        if (handoff && handoff.file) {
+          addVideoFiles([handoff.file], [handoff.file.name]);
+          showToast(`已從 ${handoff.sourceLabel} 接力匯入「${handoff.file.name}」`, 'success');
+        }
+      });
     })();
   </script>
 </body>

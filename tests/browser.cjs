@@ -594,6 +594,7 @@ async function checkOtherEditors(browser, file) {
   assert.ok(manualBox[0].some(n => n > 100));
   assert.deepEqual(manualBox[1], [0, 0, 0]);
   await privacy.evaluate(() => {
+    window.VideoEncoder = undefined;
     window.AudioContext = class { constructor() { throw Error('Test audio failure'); } };
   });
   await privacy.click('#btnExportHeader');

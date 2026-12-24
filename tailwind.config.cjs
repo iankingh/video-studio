@@ -1,5 +1,5 @@
 module.exports = {
-  content: ['./public/*/index.html'],
+  content: ['./public/*/index.html', './public/assets/studio-shared.js'],
   darkMode: 'class',
   theme: {
     extend: {
