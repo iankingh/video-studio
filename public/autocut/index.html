@@ -12,6 +12,7 @@
   <script src="../assets/media.js?v=flow1"></script>
   <script src="../assets/timeline.js?v=flow1"></script>
   <script src="../assets/recording.js?v=flow1"></script>
+  <script src="../assets/studio-shared.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -112,12 +113,26 @@
           <div class="flex items-center gap-2">
             <h1 class="text-base font-bold tracking-tight text-slate-100 leading-tight">AutoCut Studio</h1>
             <span id="headerStatsBadge" class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/35 text-[10px] font-mono text-amber-300">尚未載入影片</span>
+            <nav aria-label="工具快速切換" class="hidden xl:inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-studio-bg border border-studio-border text-[11px]">
+              <a href="../privacyblur/" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-100 transition">人臉遮蔽</a>
+              <a href="../dualcut/" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-100 transition">剪輯合併</a>
+              <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-semibold">自動剪片</span>
+            </nav>
           </div>
           <p class="text-xs text-slate-400">自動去靜音、高光偵測、場景分割與音樂卡點 · 全程本機處理</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="btnUndo" type="button" disabled aria-label="復原" title="復原 (Ctrl+Z)"
+          class="inline-flex items-center justify-center w-9 h-9 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-slate-200 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed">
+          <i data-lucide="undo-2" class="w-4 h-4"></i>
+        </button>
+        <button id="btnRedo" type="button" disabled aria-label="重做" title="重做 (Ctrl+Y)"
+          class="inline-flex items-center justify-center w-9 h-9 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-slate-200 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed">
+          <i data-lucide="redo-2" class="w-4 h-4"></i>
+        </button>
+
         <button id="btnLoadDemo" type="button"
           class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-slate-200 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
           <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
@@ -460,6 +475,30 @@
               </select>
             </div>
           </div>
+
+          <!-- Shorts 59s Quick Export -->
+          <div class="pt-2.5 border-t border-studio-border/70 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-rose-300 flex items-center gap-1.5">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                Shorts 59 秒直式快剪
+              </span>
+              <label class="inline-flex items-center gap-1 text-[11px] text-slate-400 cursor-pointer">
+                <input id="chkShortsMute" type="checkbox" class="rounded border-studio-border bg-studio-bg accent-rose-500">
+                <span>靜音（含配樂）</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnShortsHead" type="button" disabled
+                class="py-1.5 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-[11px] font-semibold text-rose-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                從片頭匯出 59s
+              </button>
+              <button id="btnShortsHere" type="button" disabled
+                class="py-1.5 px-2 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-[11px] font-medium text-slate-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                從目前位置 59s
+              </button>
+            </div>
+          </div>
         </div>
       </section>
     </aside>
@@ -644,6 +683,16 @@
             <span>下載精剪影片</span>
           </a>
         </div>
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-studio-border">
+          <button id="btnSendToPrivacyBlur" type="button"
+            class="py-1.5 px-2.5 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-emerald-300 transition cursor-pointer">
+            送進 PrivacyBlur 遮臉
+          </button>
+          <button id="btnSendToDualCut" type="button"
+            class="py-1.5 px-2.5 rounded-lg bg-studio-card hover:bg-studio-hover border border-studio-border text-xs font-medium text-sky-300 transition cursor-pointer">
+            送進 DualCut 加字幕配樂
+          </button>
+        </div>
       </div>
 
       <div id="modalActionRow" class="flex justify-end">
@@ -774,8 +823,13 @@
         lastFrameTs: 0,
         rafId: null,
         exportedUrl: null,
+        exportedBlob: null,
+        exportedName: '',
         activeDeckMap: new Map() // sourceId -> 0 | 1
       };
+
+      const acHistory = StudioShared.createHistory(40);
+      let isRestoringHistory = false;
 
       // ==========================================
       // 2. DOM References
@@ -787,6 +841,8 @@
         fileInputBgm: document.getElementById('fileInputBgm'),
 
         headerStatsBadge: document.getElementById('headerStatsBadge'),
+        btnUndo: document.getElementById('btnUndo'),
+        btnRedo: document.getElementById('btnRedo'),
         btnLoadDemo: document.getElementById('btnLoadDemo'),
         btnExportEdl: document.getElementById('btnExportEdl'),
         btnResetAll: document.getElementById('btnResetAll'),
@@ -846,6 +902,11 @@
         selectTransition: document.getElementById('selectTransition'),
         selectFitMode: document.getElementById('selectFitMode'),
         selectFps: document.getElementById('selectFps'),
+        chkShortsMute: document.getElementById('chkShortsMute'),
+        btnShortsHead: document.getElementById('btnShortsHead'),
+        btnShortsHere: document.getElementById('btnShortsHere'),
+        btnSendToPrivacyBlur: document.getElementById('btnSendToPrivacyBlur'),
+        btnSendToDualCut: document.getElementById('btnSendToDualCut'),
 
         btnViewCut: document.getElementById('btnViewCut'),
         btnViewOrig: document.getElementById('btnViewOrig'),
@@ -1774,6 +1835,7 @@
         if (resetTime) {
           state.currentTime = 0;
           state.selectedSegmentId = state.segments[0] ? state.segments[0].id : null;
+          pushHistory();
         }
         updateAllUI();
         renderPreviewAt(state.currentTime);
@@ -2162,22 +2224,99 @@
       let exportController = null;
       let exportFrames = null;
 
-      async function startExport() {
+      function captureHistorySnapshot() {
+        return {
+          mode: state.mode,
+          segments: state.segments.map(s => ({ ...s })),
+          selectedSegmentId: state.selectedSegmentId
+        };
+      }
+
+      function pushHistory() {
+        if (isRestoringHistory) return;
+        acHistory.push(captureHistorySnapshot());
+      }
+
+      function applyHistorySnapshot(snap) {
+        if (!snap) return;
+        isRestoringHistory = true;
+        try {
+          pausePlayback();
+          state.mode = snap.mode || state.mode;
+          state.segments = (snap.segments || []).map(s => ({ ...s }));
+          state.selectedSegmentId = snap.selectedSegmentId || null;
+          generatedBeats = null;
+          state.currentTime = Math.min(state.currentTime, getCurrentTotalDuration());
+          updateAllUI();
+          renderPreviewAt(state.currentTime);
+        } finally {
+          isRestoringHistory = false;
+        }
+      }
+
+      acHistory.onChange(({ canUndo, canRedo }) => {
+        if (els.btnUndo) els.btnUndo.disabled = !canUndo;
+        if (els.btnRedo) els.btnRedo.disabled = !canRedo;
+      });
+
+      function showExportResultModal(blob, outName, outputDuration, titleText, descText) {
+        if (state.exportedUrl) URL.revokeObjectURL(state.exportedUrl);
+        state.exportedUrl = URL.createObjectURL(blob);
+        state.exportedBlob = blob;
+        state.exportedName = outName;
+
+        const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+        const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
+
+        els.modalSpinner.classList.add('hidden');
+        els.modalTitle.textContent = titleText;
+        els.modalDesc.textContent = descText;
+        updateModalProgress(100, `檔案大小：${sizeMB} MB`);
+        els.modalActionRow.classList.add('hidden');
+        els.btnCloseModal.classList.remove('hidden');
+
+        els.exportedPreviewVideo.src = state.exportedUrl;
+        els.exportFileMeta.textContent = `${ext.toUpperCase()} · ${sizeMB} MB · ${formatTime(outputDuration)}`;
+        els.btnDownloadResult.href = state.exportedUrl;
+        els.btnDownloadResult.download = outName;
+        els.exportResultBox.classList.remove('hidden');
+        showToast(`${titleText}（${sizeMB} MB）`, 'success');
+      }
+
+      async function startExport(shortsFrom = null) {
         if (state.isExporting || state.isAnalyzing) return;
         const layout = getCutTimelineLayout();
-        const outputDuration = layout.totalDur;
-        if (!outputDuration) return showToast('沒有可匯出的片段', 'error');
+        if (!layout.totalDur) return showToast('沒有可匯出的片段', 'error');
+        const shorts = shortsFrom != null;
+        const range = shorts ? shortsRange(layout.totalDur, shortsFrom) : { start: 0, duration: layout.totalDur };
+        const startOffset = range.start;
+        const outputDuration = range.duration;
+        if (!outputDuration || outputDuration <= 0.05) return showToast('目前位置之後沒有可匯出的片段', 'error');
+        const muted = shorts && Boolean(els.chkShortsMute?.checked);
+
         pausePlayback();
+        const prevTime = state.currentTime;
+        const prevFit = state.fitMode;
         state.previewMode = 'cut';
         updatePreviewToggleUI();
         syncCanvasSize();
+        const canvas = els.previewCanvas;
+        const prevW = canvas.width, prevH = canvas.height;
+        if (shorts && canvas.width > canvas.height) {
+          canvas.width = 720;
+          canvas.height = 1280;
+          state.fitMode = 'cover';
+        }
+
         state.isExporting = true;
-        state.currentTime = 0;
+        state.currentTime = startOffset;
         exportController = new AbortController();
         const { signal } = exportController;
-        const canvas = els.previewCanvas;
-        openModal(`正在匯出精剪影片（${layout.items.length} 段）…`,
-          `${canvas.width}×${canvas.height} · ${state.fps} FPS · 請保持分頁在前景`, true);
+        openModal(
+          shorts ? `正在匯出 59 秒 Shorts 快剪…` : `正在匯出精剪影片（${layout.items.length} 段）…`,
+          `${canvas.width}×${canvas.height} · ${state.fps} FPS · 請保持分頁在前景`,
+          true
+        );
         try {
           const beats = state.mode === 'beatsync';
           const shots = [];
@@ -2192,15 +2331,15 @@
             shots.push({
               file: d.src.file, key: d.video, start: it.tStart, end: it.tEnd,
               offset: sourcePosition(it, it.tStart).time, rate: it.rate,
-              volume: beats ? (state.params.beatKeepOrigAudio ? .3 : 0) : 1,
+              volume: muted ? 0 : (beats ? (state.params.beatKeepOrigAudio ? .3 : 0) : 1),
               holdAt: !it.full && it.rate === 1 ? it.tStart + it.seg.end - it.seg.start : undefined,
               fadeIn: it.overlapIn || .008, fadeOut
             });
           }
           let blob = await tryFrameExport({
             canvas, fps: state.fps, mime: bestCodec.mime, bitrate: canvas.width >= 1920 ? 10000000 : 6000000,
-            start: 0, duration: outputDuration, shots, signal,
-            bgm: beats && state.bgm.loaded ? { ...state.bgm, volume: state.params.bgmVolume } : null,
+            start: startOffset, duration: outputDuration, shots, muted, signal,
+            bgm: !muted && beats && state.bgm.loaded ? { ...state.bgm, volume: state.params.bgmVolume } : null,
             draw(t, frames) {
               exportFrames = frames;
               try { renderPreviewAt(t); } finally { exportFrames = null; }
@@ -2211,47 +2350,42 @@
           if (!blob) {
             els.modalDesc.textContent = '相容模式 · 即時錄製，請保持分頁在前景';
             await ensureAudioContext();
-            await Promise.all(layout.items.filter(it => !it.continuous).slice(0, 2).map(it => {
+            const visibleItems = layout.items.filter(it => it.tEnd > startOffset && it.tStart < startOffset + outputDuration);
+            await Promise.all(visibleItems.filter(it => !it.continuous).slice(0, 2).map(it => {
               const d = getDeckForSegment(it);
-              return seekForExport(d.video, sourcePosition(it, it.tStart).time, signal);
+              const t0 = Math.max(startOffset, it.tStart);
+              return seekForExport(d.video, sourcePosition(it, t0).time, signal);
             }));
-            if (state.mode === 'beatsync' && state.bgm.loaded) els.bgmAudioEl.currentTime = 0;
+            if (state.mode === 'beatsync' && state.bgm.loaded) els.bgmAudioEl.currentTime = startOffset;
             signal.throwIfAborted();
-            renderPreviewAt(0);
+            renderPreviewAt(startOffset);
             blob = await recordCanvas({
-              canvas, fps: state.fps, audio: exportAudioDest?.stream,
+              canvas, fps: state.fps, audio: muted ? null : exportAudioDest?.stream,
               mime: bestCodec.mime, bitrate: canvas.width >= 1920 ? 8000000 : 4800000,
               duration: outputDuration, signal,
               frame(elapsed) {
-                state.currentTime = elapsed;
-                syncMediaForTime(elapsed, layout);
-                renderPreviewAt(elapsed);
+                state.currentTime = startOffset + elapsed;
+                syncMediaForTime(state.currentTime, layout);
+                renderPreviewAt(state.currentTime);
                 updateTimeUI();
                 updateModalProgress(Math.floor(100 * elapsed / outputDuration), `${formatTime(elapsed)} / ${formatTime(outputDuration)}`);
               }
             });
           }
           signal.throwIfAborted();
-          state.currentTime = outputDuration;
-          if (state.exportedUrl) URL.revokeObjectURL(state.exportedUrl);
-          state.exportedUrl = URL.createObjectURL(blob);
-
-          const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
           const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
-
-          els.modalSpinner.classList.add('hidden');
-          els.modalTitle.textContent = '自動精剪匯出完成！';
-          els.modalDesc.textContent = '已完成所有保留片段的無縫拼接與音軌合成，可直接預覽或下載。';
-          updateModalProgress(100, `檔案大小：${sizeMB} MB`);
-          els.modalActionRow.classList.add('hidden');
-          els.btnCloseModal.classList.remove('hidden');
-
-          els.exportedPreviewVideo.src = state.exportedUrl;
-          els.exportFileMeta.textContent = `${ext.toUpperCase()} · ${sizeMB} MB · ${formatTime(outputDuration)}`;
-          els.btnDownloadResult.href = state.exportedUrl;
-          els.btnDownloadResult.download = `AutoCut_${state.mode}_${Date.now()}.${ext}`;
-          els.exportResultBox.classList.remove('hidden');
-          showToast(`精剪影片匯出成功（${sizeMB} MB）`, 'success');
+          const outName = shorts
+            ? `AutoCut_Shorts_${Date.now()}.${ext}`
+            : `AutoCut_${state.mode}_${Date.now()}.${ext}`;
+          showExportResultModal(
+            blob,
+            outName,
+            outputDuration,
+            shorts ? 'Shorts 59 秒快剪完成！' : '自動精剪匯出完成！',
+            shorts
+              ? (muted ? '已輸出直式短影音並移除音軌，可直接上傳 Shorts 另選音樂。' : '已輸出 9:16 直式短影音，可直接預覽、下載或送往其他工具。')
+              : '已完成所有保留片段的無縫拼接與音軌合成，可直接預覽、下載或一鍵送往其他工具。'
+          );
         } catch (err) {
           closeModal();
           if (signal.aborted) showToast('已取消影片匯出', 'info');
@@ -2261,7 +2395,82 @@
           for (const src of state.sources) for (const v of src.decks) v.playbackRate = 1;
           exportController = null;
           state.isExporting = false;
+          state.fitMode = prevFit;
+          canvas.width = prevW;
+          canvas.height = prevH;
+          state.currentTime = prevTime;
           updateTimeUI();
+          renderPreviewAt(state.currentTime);
+        }
+      }
+
+      async function exportSingleSegment(segId) {
+        if (state.isExporting || state.isAnalyzing) return;
+        const seg = state.segments.find(s => s.id === segId);
+        if (!seg) return;
+        const src = getSourceById(seg.sourceId);
+        if (!src) return;
+        const dur = Math.max(0.1, seg.end - seg.start);
+        pausePlayback();
+        syncCanvasSize();
+        const canvas = els.previewCanvas;
+        state.isExporting = true;
+        exportController = new AbortController();
+        const { signal } = exportController;
+        openModal(`正在獨立匯出「${seg.label}」…`, `區間 ${formatTime(seg.start)} → ${formatTime(seg.end)}（${dur.toFixed(2)} 秒）`, true);
+        try {
+          const singleShot = [{
+            file: src.file, key: 'single', start: 0, end: dur,
+            offset: seg.start, rate: 1, volume: 1, fadeIn: .008, fadeOut: .008
+          }];
+          let blob = await tryFrameExport({
+            canvas, fps: state.fps, mime: bestCodec.mime, bitrate: canvas.width >= 1920 ? 10000000 : 6000000,
+            start: 0, duration: dur, shots: singleShot, signal,
+            draw(_t, frames) {
+              ctx.fillStyle = '#0B0D12';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              drawVideoFitted(frames.get('single'), 1);
+            },
+            progress: pct => updateModalProgress(pct, `單段逐幀匯出 ${pct}%`)
+          });
+          signal.throwIfAborted();
+          if (!blob) {
+            els.modalDesc.textContent = '相容模式 · 獨立錄製單一片段中…';
+            await ensureAudioContext();
+            const v = src.decks[0];
+            await seekForExport(v, seg.start, signal);
+            if (src.gains[0] && audioCtx) src.gains[0].gain.setTargetAtTime(1, audioCtx.currentTime, 0.01);
+            v.play().catch(() => {});
+            blob = await recordCanvas({
+              canvas, fps: state.fps, audio: exportAudioDest?.stream,
+              mime: bestCodec.mime, bitrate: canvas.width >= 1920 ? 8000000 : 4800000,
+              duration: dur, signal,
+              frame(elapsed) {
+                ctx.fillStyle = '#0B0D12';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                drawVideoFitted(v, 1);
+                updateModalProgress(Math.floor(100 * elapsed / dur), `${formatTime(elapsed)} / ${formatTime(dur)}`);
+              }
+            });
+          }
+          signal.throwIfAborted();
+          const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
+          const safeLabel = seg.label.replace(/[^\w\u4e00-\u9fa5-]+/g, '_');
+          showExportResultModal(
+            blob,
+            `${safeLabel}_${Date.now()}.${ext}`,
+            dur,
+            `「${seg.label}」獨立匯出完成！`,
+            '已單獨匯出此鏡頭片段，可直接預覽、下載或傳送至其他工具。'
+          );
+        } catch (err) {
+          closeModal();
+          if (signal.aborted) showToast('已取消單段匯出', 'info');
+          else showToast(err.message || '單段匯出失敗，請重試', 'error');
+        } finally {
+          pauseAllMedia();
+          exportController = null;
+          state.isExporting = false;
           renderPreviewAt(state.currentTime);
         }
       }
@@ -2769,6 +2978,8 @@
         const canExport = layout.items.length > 0;
         els.btnExport.disabled = !canExport;
         els.btnExportEdl.disabled = !canExport;
+        if (els.btnShortsHead) els.btnShortsHead.disabled = !canExport;
+        if (els.btnShortsHere) els.btnShortsHere.disabled = !canExport;
         els.btnRunAnalyze.disabled = !hasSources;
         els.btnPlayPause.disabled = !hasSources;
         els.btnPrevSeg.disabled = !canExport;
@@ -2856,6 +3067,10 @@
                   class="px-1.5 py-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-[10px] font-mono text-slate-300 cursor-pointer">-0.1s</button>
                 <button data-nudge-end="${seg.id}" data-delta="0.1" type="button" title="終點延長 0.1 秒"
                   class="px-1.5 py-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-[10px] font-mono text-slate-300 cursor-pointer">+0.1s</button>
+                <button data-export-seg="${seg.id}" type="button" title="單獨匯出此片段" aria-label="單獨匯出此片段"
+                  class="p-1 rounded bg-studio-bg hover:bg-amber-500/20 border border-studio-border text-amber-300 cursor-pointer">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                </button>
                 <button data-move-seg="${seg.id}" data-dir="-1" type="button" title="上移"
                   class="p-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-slate-300 cursor-pointer disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>
                   <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
@@ -3087,10 +3302,46 @@
       els.btnRunAnalyze.addEventListener('click', runAnalysisWorkflow);
       els.btnLoadDemo.addEventListener('click', generateSmartDemoVideo);
       els.btnHeroDemo.addEventListener('click', generateSmartDemoVideo);
-      els.btnExport.addEventListener('click', startExport);
+      els.btnExport.addEventListener('click', () => startExport(null));
+      if (els.btnShortsHead) els.btnShortsHead.addEventListener('click', () => startExport(0));
+      if (els.btnShortsHere) els.btnShortsHere.addEventListener('click', () => startExport(state.currentTime));
       els.btnExportEdl.addEventListener('click', exportCutListJson);
 
-      els.btnResetAll.addEventListener('click', () => {
+      if (els.btnUndo) els.btnUndo.addEventListener('click', () => {
+        const snap = acHistory.undo();
+        if (snap) { applyHistorySnapshot(snap); showToast('已復原上一步', 'info'); }
+      });
+      if (els.btnRedo) els.btnRedo.addEventListener('click', () => {
+        const snap = acHistory.redo();
+        if (snap) { applyHistorySnapshot(snap); showToast('已重做', 'info'); }
+      });
+
+      async function handoffAutoCut(targetTool, label) {
+        if (!state.exportedBlob) {
+          showToast('請先匯出影片再傳送', 'info');
+          return;
+        }
+        try {
+          showToast(`正在將影片傳送至 ${label}…`, 'info');
+          await StudioShared.sendToTool(targetTool, state.exportedBlob, state.exportedName || 'AutoCut_Studio.webm', 'AutoCut Studio');
+        } catch (_) {
+          showToast('跨工具傳送失敗，請直接下載檔案後手動匯入', 'error');
+        }
+      }
+      if (els.btnSendToPrivacyBlur) els.btnSendToPrivacyBlur.addEventListener('click', () => handoffAutoCut('privacyblur', 'PrivacyBlur Studio'));
+      if (els.btnSendToDualCut) els.btnSendToDualCut.addEventListener('click', () => handoffAutoCut('dualcut', 'DualCut Pro Studio'));
+
+      els.btnResetAll.addEventListener('click', async () => {
+        if (state.isExporting || state.isAnalyzing) return;
+        if (state.sources.length > 0 || state.segments.length > 0 || state.bgm.loaded) {
+          const ok = await StudioShared.confirmDialog({
+            title: '重置工作區',
+            message: '確定要清除所有已匯入的影片、配樂與自動剪輯結果嗎？',
+            confirmText: '全部清除',
+            danger: true
+          });
+          if (!ok) return;
+        }
         pausePlayback();
         state.sources.forEach(disposeSource);
         state.sources = [];
@@ -3105,6 +3356,7 @@
         state.bgm.beats = [];
         state.bgm.bpm = 0;
         els.bgmAudioEl.removeAttribute('src');
+        acHistory.reset(captureHistorySnapshot());
         updateAllUI();
         renderPreviewAt(0);
         showToast('已重置工作區', 'info');
@@ -3211,12 +3463,18 @@
           pausePlayback();
           generatedBeats = null;
           seg.enabled = cb.checked;
+          pushHistory();
           updateAllUI();
           renderPreviewAt(state.currentTime);
         }
       });
 
       els.segmentListContainer.addEventListener('click', e => {
+        const exportBtn = e.target.closest('[data-export-seg]');
+        if (exportBtn) {
+          exportSingleSegment(Number(exportBtn.dataset.exportSeg));
+          return;
+        }
         const moveBtn = e.target.closest('[data-move-seg]');
         if (moveBtn) {
           const id = Number(moveBtn.dataset.moveSeg);
@@ -3228,6 +3486,7 @@
             generatedBeats = null;
             const [item] = state.segments.splice(idx, 1);
             state.segments.splice(target, 0, item);
+            pushHistory();
             updateAllUI();
           }
           return;
@@ -3238,6 +3497,7 @@
           if (seg) {
             generatedBeats = null;
             seg.start = Number(Math.max(0, Math.min(seg.end - 0.15, seg.start + Number(nudgeStart.dataset.delta))).toFixed(2));
+            pushHistory();
             updateAllUI();
             renderPreviewAt(state.currentTime);
           }
@@ -3250,6 +3510,7 @@
           if (seg && src) {
             generatedBeats = null;
             seg.end = Number(Math.min(src.duration, Math.max(seg.start + 0.15, seg.end + Number(nudgeEnd.dataset.delta))).toFixed(2));
+            pushHistory();
             updateAllUI();
             renderPreviewAt(state.currentTime);
           }
@@ -3284,6 +3545,7 @@
       els.btnKeepAll.addEventListener('click', () => {
         generatedBeats = null;
         state.segments.forEach(s => { s.enabled = true; });
+        pushHistory();
         updateAllUI();
         renderPreviewAt(state.currentTime);
       });
@@ -3291,11 +3553,13 @@
         generatedBeats = null;
         state.segments.forEach(s => { s.enabled = !s.enabled; });
         state.currentTime = 0;
+        pushHistory();
         updateAllUI();
         renderPreviewAt(0);
       });
       els.btnSortChrono.addEventListener('click', () => {
         state.segments.sort((a, b) => a.start - b.start);
+        pushHistory();
         updateAllUI();
         renderPreviewAt(state.currentTime);
       });
@@ -3304,10 +3568,22 @@
       els.btnCancelModal.addEventListener('click', () => { state.cancelFlag = true; exportController?.abort(); });
       els.btnCloseModal.addEventListener('click', closeModal);
 
-      // Keyboard Shortcuts
+      // Keyboard Shortcuts (including Undo/Redo)
       window.addEventListener('keydown', e => {
         if (!els.modalOverlay.classList.contains('hidden') || state.isAnalyzing || state.isExporting) return;
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          const snap = e.shiftKey ? acHistory.redo() : acHistory.undo();
+          if (snap) { applyHistorySnapshot(snap); showToast(e.shiftKey ? '已重做' : '已復原上一步', 'info'); }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          const snap = acHistory.redo();
+          if (snap) { applyHistorySnapshot(snap); showToast('已重做', 'info'); }
+          return;
+        }
         if (e.code === 'Space') {
           e.preventDefault();
           if (state.isPlaying) pausePlayback(); else startPlayback();
@@ -3320,11 +3596,19 @@
         }
       });
 
+      StudioShared.installBeforeUnload(() => state.isExporting || state.isAnalyzing || state.sources.length > 0 || state.segments.length > 0);
       window.addEventListener('resize', () => drawAnalysisTimeline());
 
-      // Initial render
+      // Initial render & cross-tool handoff receive
+      acHistory.reset(captureHistorySnapshot());
       updateAllUI();
       renderPreviewAt(0);
+      StudioShared.receiveHandoff().then(handoff => {
+        if (handoff && handoff.file) {
+          addVideoFiles([handoff.file], [handoff.file.name]);
+          showToast(`已從 ${handoff.sourceLabel} 接力匯入「${handoff.file.name}」`, 'success');
+        }
+      });
     })();
   </script>
 </body>

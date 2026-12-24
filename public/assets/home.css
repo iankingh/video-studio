@@ -15,9 +15,10 @@ header { border-bottom: 1px solid #232c3e; }
 main { padding-block: clamp(38px,7.5vh,88px) 36px; }
 h1 { font-size: clamp(28px, 3vw, 40px); line-height: 1.35; font-weight: 700; margin-bottom: 32px; }
 .tools { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 24px; }
-.tool { --accent: #90b9ff; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: #161d2b; border: 1px solid #2b3547; }
-.tool:nth-child(2) { --accent: #60ddbf; }
-.tool:nth-child(3) { --accent: #fbbf24; }
+.tool { --accent: #60ddbf; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: #161d2b; border: 1px solid #2b3547; }
+.tool-blur { --accent: #60ddbf; }
+.tool-cut { --accent: #90b9ff; }
+.tool-auto { --accent: #fbbf24; }
 .tool:hover { border-color: var(--accent); }
 .art { width: 100%; height: auto; display: block; }
 .info { display: flex; flex: 1; flex-direction: column; padding: clamp(20px,2vw,28px); align-items: start; }
