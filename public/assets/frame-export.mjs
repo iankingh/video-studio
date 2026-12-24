@@ -118,7 +118,11 @@ export async function encodeTimeline({ canvas, fps, mime, bitrate, start, durati
           const sink = new CanvasSink(media.video, { poolSize: 2 });
           function* timestamps() {
             for (let n = i; n < count && start + n / fps < shot.end; n++) {
-              const instant = Math.min(start + n / fps, shot.holdAt ?? Infinity);
+              // Sample inside the frame. At 30 fps WebM often stores 66.667 ms as
+              // 67 ms. Querying at the exact left edge repeats the previous frame.
+              const left = start + n / fps;
+              const right = Math.min(start + (n + 1) / fps, shot.end, end);
+              const instant = Math.min((left + right) / 2, shot.holdAt ?? Infinity);
               yield Math.max(media.first, media.origin + shot.offset + (instant - shot.start) * shot.rate);
             }
           }

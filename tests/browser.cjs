@@ -255,6 +255,7 @@ async function checkDual(page, file) {
 async function main() {
   const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
   try {
+    if (process.env.FLOW_ONLY) return await checkFlow(browser);
     const dual = await open(browser, 'dualcut', 'renderFrameAt, startPlayback, pausePlayback, computeTimelineLayout, splitAtPlayhead');
     const seconds = long ? 62 : 3;
     for (const width of [390, 1440]) {
@@ -269,11 +270,94 @@ async function main() {
     const file = { name: 'fixture.' + ext, mimeType: 'video/' + ext, buffer, seconds };
     await checkDual(dual, file);
     await dual.close();
-    if (!long) await checkOtherEditors(browser, file);
+    if (!long) {
+      await checkFlow(browser);
+      await checkOtherEditors(browser, file);
+    }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 }
 main().catch(err => { console.error(err); process.exitCode = 1; });
+
+async function checkFlow(browser) {
+  const auto = await open(browser, 'autocut', 'getCutTimelineLayout, startPlayback, pausePlayback, timelineReferenceDuration');
+  const webm = !!process.env.WEBM_ONLY;
+  // 70 distinct pictures plus an intentionally longer silent track.
+  const bytes = await auto.evaluate(async webm => {
+    const m = await import('../assets/vendor/mediabunny.min.mjs');
+    const target = new m.BufferTarget();
+    const output = new m.Output({ target, format: webm ? new m.WebMOutputFormat() : new m.Mp4OutputFormat() });
+    const c = document.createElement('canvas');
+    c.width = 320; c.height = 180;
+    const ctx = c.getContext('2d');
+    const video = new m.CanvasSource(c, { codec: webm ? 'vp8' : 'avc', bitrate: 1000000 });
+    const audio = new m.AudioBufferSource({ codec: webm ? 'opus' : 'aac', bitrate: 96000 });
+    output.addVideoTrack(video, { frameRate: 30 });
+    output.addAudioTrack(audio);
+    await output.start();
+    for (let i = 0; i < 70; i++) {
+      ctx.fillStyle = 'black'; ctx.fillRect(0, 0, 320, 180);
+      ctx.fillStyle = 'white'; ctx.fillRect(0, 0, 4 + i * 4, 180);
+      await video.add(i / 30, 1 / 30);
+    }
+    await audio.add(new AudioBuffer({ numberOfChannels: 2, length: 48000 * 4, sampleRate: 48000 }));
+    await output.finalize();
+    return Array.from(new Uint8Array(target.buffer));
+  }, webm);
+  const ext = webm ? 'webm' : 'mp4';
+  await auto.setInputFiles('#fileInputVideos', { name: 'tail.' + ext, mimeType: 'video/' + ext, buffer: Buffer.from(bytes) });
+  await auto.waitForFunction(() => editor().state.sources.length);
+  await auto.click('#modeBtnBeatSync');
+  await auto.setInputFiles('#fileInputBgm', silentTrack());
+  await auto.waitForFunction(() => editor().state.segments.length > 0);
+  assert.equal(await auto.inputValue('#beatFill'), 'flow');
+  await auto.selectOption('#selectTransition', '0.2');
+  const info = await auto.evaluate(async () => {
+    const { state, getCutTimelineLayout, timelineReferenceDuration, startPlayback, pausePlayback } = editor();
+    const { items, totalDur } = getCutTimelineLayout();
+    const v = state.sources[0].decks[0];
+    state.currentTime = 1.87;
+    await startPlayback();
+    let jumps = 0;
+    v.addEventListener('seeking', () => jumps++);
+    await new Promise(resolve => setTimeout(resolve, 290));
+    const result = { totalDur, timeline: timelineReferenceDuration(), jumps, rate: v.playbackRate, time: v.currentTime,
+      paused: v.paused, continuous: items.every(i => i.full && i.rate === 1 && i.deck === 0) };
+    pausePlayback();
+    return result;
+  });
+  console.log('Flow preview', info);
+  assert.ok(info.continuous && info.jumps === 0 && !info.paused && info.time > 2 && info.rate === 1);
+  assert.ok(Math.abs(info.totalDur - 70 / 30) < .01 && info.timeline === info.totalDur);
+  await auto.click('#btnExport');
+  await auto.waitForFunction(() => !editor().state.isExporting);
+  const out = await probe(auto);
+  assert.ok(out.audio === 1 && Math.abs(out.duration - 70 / 30) < .06);
+  const widths = await auto.evaluate(async () => {
+    const m = await import('../assets/vendor/mediabunny.min.mjs');
+    const blob = await (await fetch(editor().state.exportedUrl)).blob();
+    const input = new m.Input({ source: new m.BlobSource(blob), formats: m.ALL_FORMATS });
+    const track = await input.getPrimaryVideoTrack();
+    const widths = [];
+    for await (const frame of new m.CanvasSink(track, { width: 320, poolSize: 1 }).canvases()) {
+      const row = frame.canvas.getContext('2d').getImageData(0, 90, 320, 1).data;
+      let pixels = 0;
+      for (let i = 0; i < row.length; i += 4) if (row[i] > 128) pixels++;
+      widths.push(pixels);
+    }
+    input.dispose();
+    return widths;
+  });
+  console.log('Flow decoded frames', widths.length, 'first / last width', widths[0], widths.at(-1));
+  assert.equal(widths.length, 70);
+  assert.ok(widths.every((w, i) => Math.abs(w - (4 + i * 4)) <= 1));
+  await auto.click('#btnCloseModal');
+  await auto.selectOption('#beatFill', 'slow');
+  assert.equal(await auto.evaluate(() => editor().getCutTimelineLayout().totalDur), 12);
+  await auto.selectOption('#beatFill', 'flow');
+  assert.equal(await auto.evaluate(() => editor().getCutTimelineLayout().totalDur), info.totalDur);
+  await auto.close();
+}
 
 async function checkOtherEditors(browser, file) {
   const auto = await open(browser, 'autocut',

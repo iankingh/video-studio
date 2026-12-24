@@ -12,7 +12,7 @@
 
 ## DualCut 和 AutoCut 的輸出
 
-[逐幀編碼](../../public/assets/frame-export.mjs)按需載入同站的 [Mediabunny](../../public/assets/vendor/mediabunny.min.mjs)。匯出時間取自影格編號與影格率，解碼完成後才合成並寫入。每條音軌保留尚未混完的封包，以四分之一秒為單位混音。輸出先留在記憶體，完成封裝後才提供下載。
+[逐幀編碼](../../public/assets/frame-export.mjs)與匯入時的影像片長檢查共用同站的 [Mediabunny](../../public/assets/vendor/mediabunny.min.mjs)。匯出時間取自影格編號與影格率，解碼完成後才合成並寫入。每條音軌保留尚未混完的封包，以四分之一秒為單位混音。輸出先留在記憶體，完成封裝後才提供下載。
 
 若無法使用 WebCodecs、音訊多於雙聲道或要替變速原聲保持音高，改用 MediaRecorder。這條路徑依賴裝置即時效能。詳細取捨見[流暢剪輯](../decisions/004-continuity.md)。
 

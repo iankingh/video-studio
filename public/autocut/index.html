@@ -9,9 +9,9 @@
   <link rel="stylesheet" href="../assets/tailwind.css">
   <link rel="stylesheet" href="../assets/editor.css">
   <script src="../assets/vendor/lucide.min.js"></script>
-  <script src="../assets/media.js"></script>
-  <script src="../assets/timeline.js"></script>
-  <script src="../assets/recording.js"></script>
+  <script src="../assets/media.js?v=flow1"></script>
+  <script src="../assets/timeline.js?v=flow1"></script>
+  <script src="../assets/recording.js?v=flow1"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -388,12 +388,14 @@
               <input id="sliderBeatMaxDur" type="range" min="4" max="60" step="1" value="12" class="w-full accent-emerald">
             </div>
 
-            <label class="beat-fill">素材短於節拍時
+            <label class="beat-fill">素材接續方式
               <select id="beatFill">
+                <option value="flow" selected>原速連播</option>
                 <option value="slow">自動慢動作</option>
                 <option value="hold">定格最後一幀</option>
               </select>
             </label>
+            <p id="beatFillHint" class="text-[11px] text-slate-400">每段只用一次，原速接到下一段。素材用完時影片與配樂一起結束。</p>
 
             <div class="flex items-center justify-between pt-0.5">
               <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
@@ -758,7 +760,7 @@
         // Export settings
         resolution: '1280x720',
         transitionSec: 0,
-        beatFill: 'slow',
+        beatFill: 'flow',
         fitMode: 'contain',
         fps: 30,
 
@@ -1094,7 +1096,7 @@
           const meta = await new Promise(resolve => {
             const onErr = () => resolve(null);
             const onMeta = async () => {
-              const dur = await videoDuration(vA);
+              const dur = await footageDuration(vA, file);
               if (!dur || !vA.videoWidth) { resolve(null); return; }
               resolve({ dur, w: vA.videoWidth, h: vA.videoHeight });
             };
@@ -1146,6 +1148,8 @@
         // Reset previous segments if single-source mode switched to new clip
         if (state.mode !== 'beatsync') {
           state.segments = [];
+        } else if (state.bgm.loaded && (!state.segments.length || state.segments === generatedBeats)) {
+          state.segments = generatedBeats = computeBeatSyncSegments();
         }
         state.currentTime = 0;
         updateAllUI();
@@ -1160,7 +1164,11 @@
         pausePlayback();
         const [removed] = state.sources.splice(idx, 1);
         disposeSource(removed);
-        state.segments = state.segments.filter(seg => seg.sourceId !== id);
+        if (state.mode === 'beatsync' && state.segments === generatedBeats) {
+          state.segments = generatedBeats = computeBeatSyncSegments();
+        } else {
+          state.segments = state.segments.filter(seg => seg.sourceId !== id);
+        }
         if (state.activeSourceId === id) {
           state.activeSourceId = state.sources[0] ? state.sources[0].id : null;
         }
@@ -1669,7 +1677,7 @@
       function computeBeatSyncSegments() {
         if (!state.bgm.loaded || state.sources.length === 0) return [];
         const every = Number(state.params.beatEvery) || 4;
-        const maxDur = state.params.beatMaxDur;
+        const maxDur = Math.min(state.params.beatMaxDur, state.bgm.duration);
         const beats = state.bgm.beats;
 
         // Build cut time grid from detected beats (fallback to 0.5s grid if BGM is steady)
@@ -1694,6 +1702,17 @@
         if (points.length > 1 && finalEnd - points.at(-1) < .3) points.pop();
         if (finalEnd > points.at(-1)) {
           points.push(Number(finalEnd.toFixed(2)));
+        }
+
+        if (state.beatFill === 'flow') {
+          return flowShots(state.sources, points, state.transitionSec).map((shot, i) => ({
+            ...shot,
+            id: nextSegmentUid++,
+            enabled: true,
+            label: `卡點 #${i + 1} · ${getSourceById(shot.sourceId).name.replace(/\.[^.]+$/, '')}`,
+            score: null,
+            reason: `原速 ${formatTime(shot.beatStart)} → ${formatTime(shot.beatEnd)}`
+          }));
         }
 
         const srcCursor = new Map();
@@ -1724,6 +1743,18 @@
         return segs;
       }
 
+      // Regenerate untouched auto cuts only. Preserve manual trims, order and exclusions.
+      let generatedBeats = null;
+      function refreshBeatOptions() {
+        pausePlayback();
+        if (state.mode === 'beatsync' && state.segments === generatedBeats && state.bgm.loaded) {
+          state.segments = generatedBeats = computeBeatSyncSegments();
+          state.selectedSegmentId = null;
+        }
+        updateAllUI();
+        renderPreviewAt(state.currentTime);
+      }
+
       function recomputeSegmentsForCurrentMode(resetTime = false) {
         const src = getActiveSource();
         if (state.mode === 'silence') {
@@ -1738,7 +1769,7 @@
         } else if (state.mode === 'beatsync') {
           if (!state.bgm.loaded || state.sources.length === 0) return;
           recomputeBeats();
-          state.segments = computeBeatSyncSegments();
+          state.segments = generatedBeats = computeBeatSyncSegments();
         }
         if (resetTime) {
           state.currentTime = 0;
@@ -1817,7 +1848,7 @@
               await generateSynthBeatBgm();
             }
             recomputeSegmentsForCurrentMode(true);
-            showToast(`音樂卡點完成！依 ${state.bgm.bpm || 120} BPM 產生 ${state.segments.length} 段對拍切換`, 'success');
+            showToast(`卡點完成 · ${state.segments.length} 段 · ${formatTime(getCutTimelineLayout().totalDur)}`, 'success');
           }
         } finally {
           state.cancelFlag = false;
@@ -2465,6 +2496,12 @@
       // 10. Visual Analysis Timeline Canvas Renderer
       // ==========================================
       let lastTimelineDraw = 0;
+      function timelineReferenceDuration() {
+        if (state.mode !== 'beatsync' || state.previewMode === 'orig') return getActiveSource()?.duration || 0;
+        if (!state.bgm.loaded) return 0;
+        return getCutTimelineLayout().totalDur || Math.min(state.params.beatMaxDur, state.bgm.duration);
+      }
+
       function drawAnalysisTimeline() {
         // The waveform is auxiliary UI, not part of the output frames.
         const now = performance.now();
@@ -2493,9 +2530,7 @@
 
         const src = getActiveSource();
         const isBeat = state.mode === 'beatsync';
-        const refDur = isBeat
-          ? (state.bgm.loaded ? Math.min(state.params.beatMaxDur, state.bgm.duration) : 0)
-          : (src ? src.duration : 0);
+        const refDur = timelineReferenceDuration();
 
         if (refDur <= 0) {
           actx2d.fillStyle = '#64748B';
@@ -3020,10 +3055,11 @@
         recomputeSegmentsForCurrentMode(false);
       });
       document.getElementById('beatFill').addEventListener('change', e => {
-        pausePlayback();
         state.beatFill = e.target.value;
-        updateAllUI();
-        renderPreviewAt(state.currentTime);
+        document.getElementById('beatFillHint').textContent = state.beatFill === 'flow'
+          ? '每段只用一次，原速接到下一段。素材用完時影片與配樂一起結束。'
+          : '短素材依選項補足節拍，素材用完會循環播放。';
+        refreshBeatOptions();
       });
       els.chkBeatKeepOrigAudio.addEventListener('change', e => {
         state.params.beatKeepOrigAudio = e.target.checked;
@@ -3037,8 +3073,7 @@
       });
       els.selectTransition.addEventListener('change', e => {
         state.transitionSec = Number(e.target.value);
-        updateAllUI();
-        renderPreviewAt(state.currentTime);
+        refreshBeatOptions();
       });
       els.selectFitMode.addEventListener('change', e => {
         state.fitMode = e.target.value;
@@ -3121,11 +3156,8 @@
       function scrubTimeline(clientX) {
         const rect = els.timelineWrap.getBoundingClientRect();
         const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-        const src = getActiveSource();
         const isBeat = state.mode === 'beatsync';
-        const refDur = isBeat
-          ? (state.bgm.loaded ? Math.min(state.params.beatMaxDur, state.bgm.duration) : 0)
-          : (src ? src.duration : 0);
+        const refDur = timelineReferenceDuration();
         if (refDur <= 0) return;
         const refT = ratio * refDur;
 
@@ -3159,10 +3191,7 @@
       els.timelineWrap.addEventListener('pointermove', e => {
         const rect = els.timelineWrap.getBoundingClientRect();
         const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        const src = getActiveSource();
-        const refDur = state.mode === 'beatsync'
-          ? (state.bgm.loaded ? Math.min(state.params.beatMaxDur, state.bgm.duration) : 0)
-          : (src ? src.duration : 0);
+        const refDur = timelineReferenceDuration();
         if (refDur > 0) {
           els.timelineHoverTip.textContent = formatTime(ratio * refDur);
           els.timelineHoverTip.style.left = `${Math.min(rect.width - 54, Math.max(4, e.clientX - rect.left - 24))}px`;
@@ -3180,6 +3209,7 @@
         const seg = state.segments.find(s => s.id === Number(cb.dataset.toggleSeg));
         if (seg) {
           pausePlayback();
+          generatedBeats = null;
           seg.enabled = cb.checked;
           updateAllUI();
           renderPreviewAt(state.currentTime);
@@ -3195,6 +3225,7 @@
           const target = idx + dir;
           if (idx !== -1 && target >= 0 && target < state.segments.length) {
             pausePlayback();
+            generatedBeats = null;
             const [item] = state.segments.splice(idx, 1);
             state.segments.splice(target, 0, item);
             updateAllUI();
@@ -3205,6 +3236,7 @@
         if (nudgeStart) {
           const seg = state.segments.find(s => s.id === Number(nudgeStart.dataset.nudgeStart));
           if (seg) {
+            generatedBeats = null;
             seg.start = Number(Math.max(0, Math.min(seg.end - 0.15, seg.start + Number(nudgeStart.dataset.delta))).toFixed(2));
             updateAllUI();
             renderPreviewAt(state.currentTime);
@@ -3216,6 +3248,7 @@
           const seg = state.segments.find(s => s.id === Number(nudgeEnd.dataset.nudgeEnd));
           const src = seg ? getSourceById(seg.sourceId) : null;
           if (seg && src) {
+            generatedBeats = null;
             seg.end = Number(Math.min(src.duration, Math.max(seg.start + 0.15, seg.end + Number(nudgeEnd.dataset.delta))).toFixed(2));
             updateAllUI();
             renderPreviewAt(state.currentTime);
@@ -3249,11 +3282,13 @@
 
       // Segment Batch Buttons
       els.btnKeepAll.addEventListener('click', () => {
+        generatedBeats = null;
         state.segments.forEach(s => { s.enabled = true; });
         updateAllUI();
         renderPreviewAt(state.currentTime);
       });
       els.btnInvertKeep.addEventListener('click', () => {
+        generatedBeats = null;
         state.segments.forEach(s => { s.enabled = !s.enabled; });
         state.currentTime = 0;
         updateAllUI();

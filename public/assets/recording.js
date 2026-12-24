@@ -1,8 +1,8 @@
-// Load codecs only when exporting. Unsupported formats retain the live path.
+// Load the encoder only when exporting. Unsupported formats retain the live path.
 async function tryFrameExport(options) {
   if (!window.VideoEncoder || !window.VideoDecoder) return null;
   try {
-    const { encodeTimeline } = await import('./frame-export.mjs');
+    const { encodeTimeline } = await import('./frame-export.mjs?v=flow1');
     options.signal.throwIfAborted();
     return await encodeTimeline(options);
   } catch (error) {

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { cutLayout, sourcePosition, shortsRange } = require('../public/assets/timeline.js');
+const { flowShots, cutLayout, sourcePosition, shortsRange } = require('../public/assets/timeline.js');
 
 function shot(i, duration = 1, start = 1) {
   return { sourceId: 1, enabled: true, start, end: start + duration, beatStart: i, beatEnd: i + 1 };
@@ -70,4 +70,46 @@ test('adjacent source frames stay on the same decoder with no gain dip', () => {
   const fade = cutLayout(shots, .2, false).items;
   assert.equal(fade[2].overlapOut, fade[3].overlapIn);
   assert.notEqual(fade[2].deck, fade[3].deck);
+});
+
+function flow(durations, points, fade = .2) {
+  const sources = durations.map((duration, id) => ({ id, duration }));
+  const shots = flowShots(sources, points, fade).map(s => ({ ...s, enabled: true }));
+  return cutLayout(shots, fade, true, 'flow', id => durations[id]);
+}
+
+test('a 350ms tail is played once at normal speed and the soundtrack stops with it', () => {
+  const { items, totalDur } = flow([2.35], [0, 2, 4, 6, 8, 10, 12]);
+  assert.equal(totalDur, 2.35);
+  assert.deepEqual(items.map(i => i.deck), [0, 0]);
+  assert.equal(items[1].rate, 1);
+  assert.deepEqual(sourcePosition(items[1], 2.3), { time: 2.3, held: false });
+  const trimmed = beats([shot(0, .6, 0), shot(1, 1, 2)], 0, 'flow');
+  assert.equal(trimmed.totalDur, 1.6);
+  assert.ok(trimmed.items.every(it => it.full && it.rate === 1));
+});
+
+test('next take fills a partial beat with unwatched footage, including near a grid boundary', () => {
+  for (const first of [.35, 1.98, 2.35]) {
+    const { items, totalDur } = flow([first, 3.6], [0, 2, 4, 6, 8]);
+    assert.ok(Math.abs(totalDur - first - 3.6) < 1e-6);
+    assert.equal(items.find(i => i.seg.sourceId === 1).tStart, Math.min(2, first));
+    const cursors = [0, 0];
+    for (const it of items) {
+      assert.ok(it.full && it.rate === 1);
+      assert.ok(Math.abs(it.seg.start - cursors[it.seg.sourceId]) < 1e-6);
+      cursors[it.seg.sourceId] = it.seg.end;
+    }
+  }
+});
+
+test('real dissolves use unique source handles, including on later returns', () => {
+  const { items, totalDur } = flow([10, 8], [0, 1, 2, 3, 4]);
+  assert.equal(totalDur, 4);
+  assert.deepEqual(items.map(it => it.overlapIn), [0, .2, .2, .2]);
+  const cursors = [0, 0];
+  for (const it of items) {
+    assert.ok(Math.abs(sourcePosition(it, it.tStart).time - cursors[it.seg.sourceId]) < 1e-6);
+    cursors[it.seg.sourceId] = sourcePosition(it, it.tEnd).time;
+  }
 });

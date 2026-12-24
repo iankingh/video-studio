@@ -8,9 +8,9 @@
   <link rel="stylesheet" href="../assets/tailwind.css">
   <link rel="stylesheet" href="../assets/editor.css">
   <script src="../assets/vendor/lucide.min.js"></script>
-  <script src="../assets/media.js"></script>
-  <script src="../assets/timeline.js"></script>
-  <script src="../assets/recording.js"></script>
+  <script src="../assets/media.js?v=flow1"></script>
+  <script src="../assets/timeline.js?v=flow1"></script>
+  <script src="../assets/recording.js?v=flow1"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -1233,7 +1233,7 @@
 
           const onMeta = async () => {
             cleanup();
-            const dur = await videoDuration(video);
+            const dur = await footageDuration(video, file);
             if (gen !== state.loadGen) {
               video.pause();
               video.removeAttribute('src');

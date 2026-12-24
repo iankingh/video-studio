@@ -58,3 +58,24 @@ function playAt(media, target, rate = 1) {
     }
   }
 }
+
+// An audio track can outlast the picture. The video element otherwise holds
+// its last frame until the entire container ends, even when playing at 1×.
+async function footageDuration(video, file) {
+  const duration = await videoDuration(video);
+  if (!duration || !file) return duration;
+  let input;
+  try {
+    const { Input, BlobSource, ALL_FORMATS } = await import('./vendor/mediabunny.min.mjs');
+    input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) return duration;
+    const end = await track.computeDuration() - Math.max(0, await input.getFirstTimestamp());
+    // Leave normal one-frame container rounding and encoder padding alone.
+    return end > .05 && duration - end > .06 ? end : duration;
+  } catch {
+    return duration;
+  } finally {
+    input?.dispose();
+  }
+}
