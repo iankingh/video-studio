@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="../assets/editor.css">
   <script src="../assets/vendor/lucide.min.js"></script>
   <script src="../assets/media.js"></script>
+  <script src="../assets/timeline.js"></script>
+  <script src="../assets/recording.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -684,6 +686,18 @@
         </div>
       </div>
 
+      <section class="shorts-tools" aria-label="Shorts 快剪">
+        <div>
+          <h2>Shorts 快剪 <span>最長 59 秒</span></h2>
+          <p>橫式畫布轉為直式，剩餘不足 59 秒就剪到片尾。</p>
+        </div>
+        <label><input id="shortsMute" type="checkbox"> 靜音（含配樂）</label>
+        <div class="shorts-actions">
+          <button id="shortsHead" type="button" disabled>從片頭匯出</button>
+          <button id="shortsHere" type="button" disabled>從目前位置匯出</button>
+        </div>
+      </section>
+
       <!-- Visual Multi-Track Timeline -->
       <div class="bg-studio-panel border border-studio-border rounded-xl p-3.5 flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -844,7 +858,6 @@
         currentTime: 0,
         lastFrameTs: 0,
         rafId: null,
-        exportCancelFlag: false,
         exportedUrl: null
       };
 
@@ -864,6 +877,9 @@
         btnSnapshot: document.getElementById('btnSnapshot'),
         btnSwapClips: document.getElementById('btnSwapClips'),
         btnResetAll: document.getElementById('btnResetAll'),
+        shortsHead: document.getElementById('shortsHead'),
+        shortsHere: document.getElementById('shortsHere'),
+        shortsMute: document.getElementById('shortsMute'),
         btnExport: document.getElementById('btnExport'),
 
         btnAddClips: document.getElementById('btnAddClips'),
@@ -1997,7 +2013,7 @@
       // ==========================================
       // 10. Playback Engine (N-Clip + BGM Sync)
       // ==========================================
-      function syncMediaPlayback(t, layout) {
+      function syncMediaPlayback(t, layout, muted = false) {
         const activeTrans = state.mergeMode === 'concat'
           ? layout.transitions.find(tr => t >= tr.start && t <= tr.end)
           : null;
@@ -2006,7 +2022,7 @@
           const clip = seg.clip;
           let shouldPlay = false;
           let targetTime = clip.start;
-          let gainVal = clip.muted ? 0 : clip.volume;
+          let gainVal = muted || clip.muted ? 0 : clip.volume;
 
           if (state.mergeMode === 'concat') {
             if (t >= seg.tStart && t < seg.tEnd) {
@@ -2045,7 +2061,7 @@
         });
 
         // Sync BGM
-        if (state.bgm.loaded) {
+        if (!muted && state.bgm.loaded) {
           const bgm = els.bgmAudioEl;
           bgm.loop = state.bgm.loop;
           if (state.bgm.gainNode && audioCtx) {
@@ -2132,168 +2148,96 @@
         }, 'image/png');
       }
 
-      async function startExport() {
+      let exportController = null;
+
+      async function startExport(shortsStart = null) {
         if (state.isExporting) return;
         const layout = computeTimelineLayout();
-        if (layout.totalDur <= 0) {
-          showToast('請先上傳影片或載入範例影片再匯出', 'error');
-          return;
-        }
-        if (typeof MediaRecorder === 'undefined') {
-          showToast('您的瀏覽器不支援 MediaRecorder 影片匯出', 'error');
-          return;
-        }
-
+        const shorts = shortsStart !== null;
+        const muted = shorts && els.shortsMute.checked;
+        const { start, duration } = shorts
+          ? shortsRange(layout.totalDur, shortsStart)
+          : { start: 0, duration: layout.totalDur };
+        if (duration <= 0) return showToast('沒有可匯出的片段', 'error');
+        const previousTime = state.currentTime;
+        const canvas = els.previewCanvas;
         pausePlayback();
         state.isExporting = true;
-        state.exportCancelFlag = false;
-        state.currentTime = 0;
-
-        await ensureAudioContext();
-
-        // Pre-seek all clips to start with proper cleanup
-        const seeks = state.clips.map(c => new Promise(res => {
-          if (!c.videoEl) { res(); return; }
-          if (Math.abs(c.videoEl.currentTime - c.start) < 0.01 && c.videoEl.readyState >= 2) {
-            res();
-            return;
-          }
-          let settled = false;
-          const done = () => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            c.videoEl.removeEventListener('seeked', done);
-            res();
-          };
-          const timer = setTimeout(done, 400);
-          c.videoEl.addEventListener('seeked', done, { once: true });
-          c.videoEl.currentTime = c.start;
-        }));
-        if (state.bgm.loaded) els.bgmAudioEl.currentTime = 0;
-
-        openModal(
-          `正在合併 ${state.clips.length} 段影片...`,
-          `輸出規格：${state.width}×${state.height} @ ${state.fps} FPS（${bestCodec.label}），包含所有轉場、字幕與背景配樂。`,
-          true
-        );
-        await Promise.all(seeks);
-
-        if (state.exportCancelFlag) {
-          state.isExporting = false;
-          closeModal();
-          showToast('已取消影片匯出', 'info');
-          return;
-        }
-
-        const canvasStream = els.previewCanvas.captureStream(state.fps);
-        const combinedStream = new MediaStream();
-        canvasStream.getVideoTracks().forEach(t => combinedStream.addTrack(t));
-        if (exportAudioDest) {
-          exportAudioDest.stream.getAudioTracks().forEach(t => combinedStream.addTrack(t));
-        }
-
-        const abortExport = (msg) => {
-          canvasStream.getTracks().forEach(track => track.stop());
-          state.isExporting = false;
-          state.clips.forEach(c => { if (c.videoEl) c.videoEl.pause(); });
-          if (els.bgmAudioEl) els.bgmAudioEl.pause();
-          closeModal();
-          showToast(msg || '影片匯出失敗，請重試或更換瀏覽器', 'error');
-        };
-
-        const recorderOpts = { videoBitsPerSecond: state.width >= 1920 ? 8000000 : 4500000 };
-        if (bestCodec.mime) recorderOpts.mimeType = bestCodec.mime;
-
-        let recorder;
+        exportController = new AbortController();
+        const { signal } = exportController;
+        openModal(shorts ? '正在匯出 Shorts…' : '正在合併影片…',
+          `${formatTime(start)} → ${formatTime(start + duration)} · ${muted ? '靜音' : '沿用時間軸音訊'} · 請保持分頁在前景`, true);
         try {
-          try { recorder = new MediaRecorder(combinedStream, recorderOpts); }
-          catch (e) { recorder = new MediaRecorder(combinedStream); }
-        } catch (e) {
-          abortExport('無法啟動影片編碼器，請確認瀏覽器支援 MediaRecorder');
-          return;
-        }
-
-        const chunks = [];
-        recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-        recorder.onerror = () => {
-          abortExport('錄製過程發生錯誤，已中止匯出');
-        };
-        recorder.onstop = () => {
-          canvasStream.getTracks().forEach(track => track.stop());
-          state.isExporting = false;
-          state.clips.forEach(c => { if (c.videoEl) c.videoEl.pause(); });
-          if (els.bgmAudioEl) els.bgmAudioEl.pause();
-
-          if (state.exportCancelFlag) {
-            closeModal();
-            showToast('已取消影片匯出', 'info');
-            return;
+          await ensureAudioContext();
+          signal.throwIfAborted();
+          const seeks = layout.segments.map(({ clip, tStart }) => {
+            const target = Math.min(clip.end, clip.start + Math.max(0, start - tStart) * clip.speed);
+            return seekForExport(clip.videoEl, target, signal);
+          });
+          if (!muted && state.bgm.loaded && els.bgmAudioEl.duration > 0) {
+            const length = els.bgmAudioEl.duration;
+            seeks.push(seekForExport(els.bgmAudioEl, state.bgm.loop ? start % length : Math.min(length, start), signal));
           }
-
-          const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+          await Promise.all(seeks);
+          signal.throwIfAborted();
+          // Use the existing composition and fit controls, without overwriting export preferences.
+          if (shorts && state.width > state.height) {
+            canvas.width = state.height;
+            canvas.height = state.width;
+          }
+          renderCanvasComposition(start, layout);
+          const blob = await recordCanvas({
+            canvas, fps: state.fps, audio: muted ? null : exportAudioDest?.stream,
+            mime: bestCodec.mime, bitrate: Math.max(canvas.width, canvas.height) >= 1920 ? 8000000 : 4500000,
+            // Reserve 50 ms for the last encoded packet, then verify the finished file.
+            duration: shorts ? Math.min(58.95, duration) : duration, signal,
+            frame(elapsed) {
+              state.currentTime = start + elapsed;
+              syncMediaPlayback(state.currentTime, layout, muted);
+              renderCanvasComposition(state.currentTime, layout);
+              updateTimeDisplay(layout);
+              updateModalProgress(Math.floor(100 * elapsed / duration), `${formatShortTime(elapsed)} / ${formatShortTime(duration)}`);
+            }
+          });
+          pausePlayback();
+          const outputDuration = shorts ? await recordedDuration(blob) : duration;
+          signal.throwIfAborted();
+          if (shorts && (!outputDuration || outputDuration > 59 || outputDuration < duration - .35)) {
+            throw Error('快剪檔案片長不符，請保持分頁在前景後重試');
+          }
           if (state.exportedUrl) URL.revokeObjectURL(state.exportedUrl);
           state.exportedUrl = URL.createObjectURL(blob);
 
           const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
-          const ext = (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+          const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
 
           els.modalSpinner.classList.add('hidden');
-          els.modalTitle.lastElementChild.textContent = '影片合併完成！';
-          els.modalDesc.textContent = '已完成多片段畫面、字幕與音軌合成，可直接預覽或點擊下載。';
+          els.modalTitle.lastElementChild.textContent = shorts ? 'Shorts 快剪完成！' : '影片合併完成！';
+          els.modalDesc.textContent = shorts ? (muted ? '已移除原音與配樂，可在 Shorts 中另選音樂。' : '沿用時間軸音訊，請預覽後下載。') : '已完成多片段畫面、字幕與音軌合成，可直接預覽或點擊下載。';
           updateModalProgress(100, `檔案大小：${sizeMB} MB`);
           els.modalActionRow.classList.add('hidden');
           els.btnCloseModal.classList.remove('hidden');
 
           els.exportedPreviewVideo.src = state.exportedUrl;
-          els.exportFileMeta.textContent = `${ext.toUpperCase()} · ${sizeMB} MB · ${formatShortTime(layout.totalDur)}`;
+          els.exportFileMeta.textContent = `${ext.toUpperCase()} · ${sizeMB} MB · ${formatShortTime(outputDuration)}`;
           els.btnDownloadResult.href = state.exportedUrl;
-          els.btnDownloadResult.download = `DualCut_Pro_${Date.now()}.${ext}`;
+          els.btnDownloadResult.download = `${shorts ? "Shorts" : "DualCut_Pro"}_${Date.now()}.${ext}`;
           els.exportResultBox.classList.remove('hidden');
           showToast(`影片匯出成功（${sizeMB} MB）`, 'success');
-        };
-
-        try {
-          recorder.start(200);
-        } catch (e) {
-          abortExport('無法開始錄製影片，請重試');
-          return;
-        }
-
-        let exportTime = 0;
-        let lastTs = performance.now();
-        syncMediaPlayback(0, layout);
-
-        function exportLoop(now) {
-          if (state.exportCancelFlag) {
-            state.clips.forEach(c => { if (c.videoEl) c.videoEl.pause(); });
-            if (els.bgmAudioEl) els.bgmAudioEl.pause();
-            if (recorder.state !== 'inactive') recorder.stop();
-            return;
+        } catch (err) {
+          closeModal();
+          if (signal.aborted) showToast('已取消影片匯出', 'info');
+          else showToast(err.message || '影片匯出失敗，請重試', 'error');
+        } finally {
+          pausePlayback();
+          exportController = null;
+          state.isExporting = false;
+          if (shorts && state.width > state.height) {
+            canvas.width = state.width;
+            canvas.height = state.height;
           }
-          const dt = Math.min(0.1, (now - lastTs) / 1000);
-          lastTs = now;
-          exportTime += dt;
-
-          const pct = Math.min(99, Math.round((exportTime / layout.totalDur) * 100));
-          updateModalProgress(pct, `${formatShortTime(Math.min(exportTime, layout.totalDur))} / ${formatShortTime(layout.totalDur)}`);
-
-          state.currentTime = Math.min(exportTime, layout.totalDur);
-          updateTimeDisplay(layout);
-
-          if (exportTime >= layout.totalDur) {
-            state.clips.forEach(c => { if (c.videoEl) c.videoEl.pause(); });
-            if (els.bgmAudioEl) els.bgmAudioEl.pause();
-            renderCanvasComposition(layout.totalDur, layout);
-            setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 120);
-            return;
-          }
-
-          syncMediaPlayback(exportTime, layout);
-          renderCanvasComposition(exportTime, layout);
-          requestAnimationFrame(exportLoop);
+          renderFrameAt(previousTime, layout);
         }
-        requestAnimationFrame(exportLoop);
       }
 
       // ==========================================
@@ -2342,6 +2286,7 @@
         els.btnSnapshot.disabled = !hasAny;
         els.btnSwapClips.disabled = state.clips.length < 2;
         els.btnExport.disabled = !hasAny;
+        els.shortsHead.disabled = !hasAny;
         els.btnPlayPause.disabled = !hasAny;
         els.btnJumpStart.disabled = !hasAny;
         els.btnStepBack.disabled = !hasAny;
@@ -2571,6 +2516,7 @@
       }
 
       function updateTimeDisplay(layout = computeTimelineLayout()) {
+        els.shortsHere.disabled = layout.totalDur <= state.currentTime;
         els.timeCurrent.textContent = formatTime(state.currentTime);
         els.timeTotal.textContent = formatTime(layout.totalDur);
 
@@ -2653,7 +2599,9 @@
       els.btnHeroDemo.addEventListener('click', generateDemoVideos);
       els.btnSnapshot.addEventListener('click', captureSnapshot);
       els.btnSwapClips.addEventListener('click', swapClipsOrder);
-      els.btnExport.addEventListener('click', startExport);
+      els.btnExport.addEventListener('click', () => startExport());
+      els.shortsHead.addEventListener('click', () => startExport(0));
+      els.shortsHere.addEventListener('click', () => startExport(state.currentTime));
       els.btnResetAll.addEventListener('click', () => {
         if (state.isExporting) return;
         const hasWorkspaceContent = state.clips.length > 0 || state.overlays.length > 0 || state.bgm.loaded;
@@ -2957,7 +2905,7 @@
       window.addEventListener('touchcancel', () => { isScrubbing = false; });
 
       // Modal Controls
-      els.btnCancelModal.addEventListener('click', () => { state.exportCancelFlag = true; });
+      els.btnCancelModal.addEventListener('click', () => { exportController?.abort(); });
       els.btnCloseModal.addEventListener('click', closeModal);
 
       // Keyboard Shortcuts

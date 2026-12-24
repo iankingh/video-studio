@@ -10,6 +10,12 @@
 | [PrivacyBlur Studio](https://iankingh.github.io/video-studio/privacyblur/) | 掃描人臉、調整人物軌道，或以手動框選和關鍵影格遮蔽敏感資訊 |
 | [AutoCut Studio](https://iankingh.github.io/video-studio/autocut/) | 自動去靜音停頓、抓精彩高光、場景鏡頭分割、音樂卡點自動剪輯並匯出 |
 
+## Shorts 快剪
+
+在 DualCut 匯入影片，選擇「從片頭匯出」或「從目前位置匯出」。兩者都沿用剪輯後的時間軸、字幕和倍速。最長 59 秒，不足時只取到片尾。橫式畫布在這次快剪時轉成直式，完成後恢復原設定。
+
+勾選「靜音（含配樂）」會移除整條音軌，包括歡呼聲和對話。若想保留現場聲，已上傳的影片可先嘗試 [YouTube 工作室的清除歌曲功能](https://support.google.com/youtube/answer/2902117?hl=zh-Hant)。剪短影片不能保證免除著作權聲明，請依 [YouTube Shorts 音樂規則](https://support.google.com/youtube/answer/15424877?hl=zh-Hant)選曲。
+
 ## 使用方式
 
 1. 先用內建範例試玩，或匯入裝置上的影片。建議使用桌面版 Chrome 或 Edge。
@@ -19,7 +25,14 @@
 
 **分享前請檢查匯出的整段影片。** 自動偵測可能漏掉側臉、快速移動的人物或短暫出現的畫面。必要時加上手動色塊。原音可能包含個人資訊，可在匯出設定中關閉保留原音。
 
+### 音樂卡點與遮蔽
+
+- AutoCut 的音樂卡點以節拍為轉場中點。素材前後沒有足夠畫面做轉場時，該處改用硬切。短於節拍間隔的素材可選「自動慢動作」或「定格最後一幀」，配樂維持原速。
+- PrivacyBlur 的人物清單可選「自動」「手動模糊」或「手動清晰」。手動設定優先於自動保護主角。臉部範圍交錯時，重疊處保留遮蔽，手動畫框仍有效。
+
 ## 本機開發與部署
+
+請先看[協作指南](AGENTS.md)與[驗收步驟](docs/verification/editors.md)。
 
 網站靜態檔案位於 `public/`（`docs/` 僅存放 Markdown 文件，見 [docs/README.md](docs/README.md)）。從專案根目錄啟動本機伺服器即可使用，無須安裝前端套件。
 
@@ -33,7 +46,7 @@ python3 -m http.server 8000 --directory public --bind 127.0.0.1
 npx --yes tailwindcss@3.4.17 -o public/assets/tailwind.css --minify
 ```
 
-GitHub Pages 透過 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) 從 `main` 分支的 `public/` 自動發布（請在儲存庫 **Settings → Pages** 將 Source 設為 **GitHub Actions**）。首頁及兩個編輯器皆使用相對路徑，可部署到子目錄。
+GitHub Pages 透過 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) 從 `main` 分支的 `public/` 自動發布（請在儲存庫 **Settings → Pages** 將 Source 設為 **GitHub Actions**）。首頁及三個編輯器皆使用相對路徑，可部署到子目錄。
 
 ## 第三方資源
 

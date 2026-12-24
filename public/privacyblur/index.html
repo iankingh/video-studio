@@ -318,7 +318,7 @@
             <div class="flex items-center justify-between p-2.5 rounded-xl bg-emerald-950/35 border border-emerald-500/30">
               <div class="pr-2">
                 <div class="text-xs font-medium text-emerald-200">自動保護最大前景主角（防轉場誤模糊）</div>
-                <p class="text-[11px] text-slate-400">跨鏡頭／轉身時自動辨識前景最大臉孔並保持清晰</p>
+                <p class="text-[11px] text-slate-400">僅套用到「自動」軌道。手動模糊優先，兩張臉重疊時遮蔽交集。</p>
               </div>
               <label class="relative inline-flex items-center cursor-pointer shrink-0">
                 <input id="toggleAutoProtectLead" type="checkbox" class="sr-only peer" />
@@ -1719,6 +1719,7 @@
                 label: track.label,
                 shape: 'ellipse',
                 enabled: track.enabled,
+                manual: track.manual,
                 ...box
               });
             }
@@ -1777,7 +1778,7 @@
               const minLeadH = state.videoHeight * 0.075;
               const clearlyDominant = (faceRegs.length === 1 && lead.h >= minLeadH) ||
                 (lead.h >= minLeadH && leadArea >= secondArea * 1.85);
-              if (clearlyDominant) {
+              if (clearlyDominant && !lead.manual) {
                 lead.enabled = false;
               }
             }
@@ -1922,6 +1923,18 @@
         targetCtx.restore();
       }
 
+      // Both surfaces already contain the original frame. Never paste a clear
+      // face back over a protected region. Manual boxes are drawn last.
+      function paintMasks(target, source, regions) {
+        let count = 0;
+        for (const region of regions) {
+          if (!region.enabled) continue;
+          applyMaskRegion(target, source, region);
+          count++;
+        }
+        return count;
+      }
+
       function renderFrameOffscreen(t, videoEl = null) {
         if (state.mode === 'demo' || !videoEl) {
           renderDemoFrame(exportRawCtx, t);
@@ -1935,32 +1948,7 @@
         exportStageCtx.clearRect(0, 0, state.videoWidth, state.videoHeight);
         exportStageCtx.drawImage(exportRawCanvas, 0, 0);
 
-        const regions = getActiveRegions(t);
-        const keptClearFaces = regions.filter(r => r.kind === 'face' && !r.enabled);
-        for (const reg of regions) {
-          if (reg.enabled && reg.kind === 'face') {
-            applyMaskRegion(exportStageCtx, exportRawCanvas, reg);
-          }
-        }
-        if (keptClearFaces.length > 0) {
-          for (const kf of keptClearFaces) {
-            exportStageCtx.save();
-            exportStageCtx.beginPath();
-            exportStageCtx.ellipse(
-              kf.x + kf.w / 2,
-              kf.y + kf.h / 2,
-              Math.max(8, kf.w * 0.44),
-              Math.max(8, kf.h * 0.46),
-              0, 0, Math.PI * 2
-            );
-            exportStageCtx.clip();
-            exportStageCtx.drawImage(exportRawCanvas, 0, 0);
-            exportStageCtx.restore();
-          }
-        }
-        for (const reg of regions) {
-          if (reg.kind === 'manual' && reg.enabled) applyMaskRegion(exportStageCtx, exportRawCanvas, reg);
-        }
+        paintMasks(exportStageCtx, exportRawCanvas, getActiveRegions(t));
       }
 
       function renderFrame(forExport = false) {
@@ -1979,38 +1967,8 @@
         ctx.drawImage(rawCanvas, 0, 0);
 
         const regions = getActiveRegions(state.currentTime);
-        let activeBlurCount = 0;
-
-        // 3. Apply masks (unless user holds "Compare Original" during preview)
-        if (forExport || !state.compareOriginal) {
-          const keptClearFaces = regions.filter(r => r.kind === 'face' && !r.enabled);
-          for (const reg of regions) {
-            if (reg.enabled) {
-              if (reg.kind === 'face') applyMaskRegion(ctx, rawCanvas, reg);
-              activeBlurCount++;
-            }
-          }
-          // Protect any kept-clear protagonist face so adjacent background blur never bleeds onto them
-          if (keptClearFaces.length > 0) {
-            for (const kf of keptClearFaces) {
-              ctx.save();
-              ctx.beginPath();
-              ctx.ellipse(
-                kf.x + kf.w / 2,
-                kf.y + kf.h / 2,
-                Math.max(8, kf.w * 0.44),
-                Math.max(8, kf.h * 0.46),
-                0, 0, Math.PI * 2
-              );
-              ctx.clip();
-              ctx.drawImage(rawCanvas, 0, 0);
-              ctx.restore();
-            }
-          }
-          for (const reg of regions) {
-            if (reg.kind === 'manual' && reg.enabled) applyMaskRegion(ctx, rawCanvas, reg);
-          }
-        }
+        const activeBlurCount = forExport || !state.compareOriginal
+          ? paintMasks(ctx, rawCanvas, regions) : 0;
 
         // 4. Draw interactive editor guides (NEVER drawn during export)
         if (!forExport && state.showGuides) {
@@ -2171,6 +2129,8 @@
       // ============================================================
       async function scanWholeVideoFaces() {
         if (state.activeJob) return;
+        if (state.faceTracks.some(tr => tr.manual) &&
+            !confirm('重新掃描會重建人物軌道並清除手動人臉設定，確定繼續？')) return;
 
         if (state.mode === 'demo') {
           loadDemoScene();
@@ -2411,13 +2371,23 @@
               const AudioContextCls = window.AudioContext || window.webkitAudioContext;
               exportAudioCtx = new AudioContextCls();
               if (exportAudioCtx.state === 'suspended') await exportAudioCtx.resume();
+              if (exportAudioCtx.state !== 'running') throw Error('音訊處理未啟動');
               const srcNode = exportAudioCtx.createMediaElementSource(exportVideo);
               const dest = exportAudioCtx.createMediaStreamDestination();
               srcNode.connect(dest); // Routed silently to recorder ONLY (not speakers!)
-              dest.stream.getAudioTracks().forEach(t => tracks.push(t));
+              const audioTracks = dest.stream.getAudioTracks();
+              if (!audioTracks.length) throw Error('無法建立音軌');
+              tracks.push(...audioTracks);
             } catch (err) {
-              exportVideo.muted = true;
-              console.warn('Silent audio capture unavailable, exporting video only:', err);
+              console.warn('Audio capture unavailable:', err);
+              tracks.forEach(track => track.stop());
+              exportAudioCtx?.close().catch(() => {});
+              exportVideo.removeAttribute('src');
+              exportVideo.load();
+              state.activeJob = null;
+              hideOverlay();
+              showToast('無法保留原音，已停止匯出。請重試，或關閉「保留原始音訊」再匯出無聲影片。', 'error');
+              return;
             }
           }
         }
@@ -2471,7 +2441,11 @@
           cleanupExportResources();
           state.activeJob = null;
           hideOverlay();
-          if (state.cancelRequested || chunks.length === 0) {
+          if (!state.cancelRequested && chunks.length === 0) {
+            showToast('錄製沒有產生影片資料，請重試。', 'error');
+            return;
+          }
+          if (state.cancelRequested) {
             showToast('已取消影片匯出', 'info');
             return;
           }
@@ -2640,6 +2614,14 @@
         }
       }
 
+      function setFacePolicy(track, policy) {
+        track.manual = policy !== 'auto';
+        track.enabled = policy !== 'clear';
+        state.hasUserEdits = true;
+        renderFaceTracksUI();
+        renderFrame();
+      }
+
       function onCanvasPointerDown(evt) {
         if (state.activeJob) return;
         evt.preventDefault();
@@ -2663,9 +2645,7 @@
 
           const targetTrack = state.faceTracks.find(t => t.id === hit.id);
           if (targetTrack) {
-            targetTrack.enabled = !targetTrack.enabled;
-            renderFaceTracksUI();
-            renderFrame();
+            setFacePolicy(targetTrack, hit.enabled ? 'clear' : 'blur');
             showToast(
               targetTrack.enabled
                 ? `已恢復「${targetTrack.label}」模糊`
@@ -2813,8 +2793,7 @@
             if (hit) {
               const targetTrack = state.faceTracks.find(t => t.id === hit.id);
               if (targetTrack) {
-                targetTrack.enabled = !targetTrack.enabled;
-                renderFaceTracksUI();
+                setFacePolicy(targetTrack, hit.enabled ? 'clear' : 'blur');
                 showToast(
                   targetTrack.enabled
                     ? `已恢復「${targetTrack.label}」模糊`
@@ -2940,17 +2919,14 @@
           info.appendChild(sub);
           left.appendChild(info);
 
-          const btnToggle = document.createElement('button');
-          btnToggle.type = 'button';
-          btnToggle.className = tr.enabled
-            ? 'cursor-pointer px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500/30 transition shrink-0'
-            : 'cursor-pointer px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition shrink-0';
-          btnToggle.textContent = tr.enabled ? '已模糊' : '保持清晰';
-          btnToggle.addEventListener('click', () => {
-            tr.enabled = !tr.enabled;
-            renderFaceTracksUI();
-            renderFrame();
-          });
+          const policy = document.createElement('select');
+          policy.className = 'face-policy';
+          policy.setAttribute('aria-label', tr.label + ' 遮蔽方式');
+          policy.add(new Option(tr.enabled ? '自動' : '自動 · 清晰', 'auto'));
+          policy.add(new Option('手動模糊', 'blur'));
+          policy.add(new Option('手動清晰', 'clear'));
+          policy.value = tr.manual ? (tr.enabled ? 'blur' : 'clear') : 'auto';
+          policy.addEventListener('change', () => setFacePolicy(tr, policy.value));
 
           left.classList.add('cursor-pointer', 'flex-1');
           left.title = '點擊跳轉到此人臉出現的時間點';
@@ -2963,7 +2939,7 @@
 
           const actions = document.createElement('div');
           actions.className = 'flex items-center gap-1.5 shrink-0';
-          actions.appendChild(btnToggle);
+          actions.appendChild(policy);
 
           const btnDelTrack = document.createElement('button');
           btnDelTrack.type = 'button';
@@ -3197,6 +3173,8 @@
           showToast('請先點擊「掃描整支影片並分群人臉」建立人物軌道', 'warn');
           return;
         }
+        if (state.faceTracks.some(tr => tr.manual) &&
+            !confirm('「只留主角清晰」會重新判定所有人物，取代手動人臉設定。確定繼續？')) return;
         // Compute per-track stats so a protagonist split across cuts/turns is kept clear in EVERY segment
         const stats = state.faceTracks.map(tr => {
           const hs = tr.samples.map(b => b.h).sort((a, b) => a - b);
@@ -3220,6 +3198,7 @@
         let keptCount = 0;
         for (const item of stats) {
           const isLeadSegment = (item.tr.id === top.tr.id) || (item.isCentral && item.medH >= fgThreshold);
+          item.tr.manual = false;
           item.tr.enabled = !isLeadSegment;
           if (isLeadSegment) keptCount++;
         }
@@ -3249,7 +3228,10 @@
         }
         state.autoProtectLead = false;
         el.toggleAutoProtectLead.checked = false;
-        state.faceTracks.forEach(tr => { tr.enabled = true; });
+        state.faceTracks.forEach(tr => {
+          tr.manual = true;
+          tr.enabled = true;
+        });
         state.hasUserEdits = true;
         renderFaceTracksUI();
         renderFrame();

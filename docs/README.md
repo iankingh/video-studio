@@ -14,6 +14,8 @@
 │   ├── privacyblur/index.html    # PrivacyBlur Studio 人臉與螢幕遮蔽編輯器
 │   ├── autocut/index.html        # AutoCut Studio 智慧自動剪片工作站
 │   └── assets/                   # 樣式、共用腳本、SVG 與本機模型資源
+├── tests/                        # Node 測試與 Chromium 成品驗收
+├── AGENTS.md                     # AI 協作入口與驗證方式
 ├── README.md
 └── tailwind.config.cjs
 ```
@@ -35,3 +37,12 @@ npx --yes tailwindcss@3.4.17 -o public/assets/tailwind.css --minify
 專案使用 [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) 從 `public/` 目錄部署至 GitHub Pages。
 
 若專案原本採用 `main` 分支 `/docs` 的傳統部署模式，請至 GitHub 儲存庫的 **Settings → Pages → Build and deployment → Source**，將來源切換為 **GitHub Actions**，之後每次推送到 `main` 分支就會自動發布。
+
+## 協作與驗收
+
+- [協作指南](../AGENTS.md) 說明開發慣例與檢查指令。
+- [本機影片處理與資源](architecture/media.md) 對照頁面操作、程式入口和人臉模型載入順序。
+- [Shorts 快剪](decisions/001-shorts.md)、[人臉遮蔽優先順序](decisions/002-privacy.md)和[音樂對拍](decisions/003-beats.md)記錄決策理由及重審條件。
+- [編輯器驗收](verification/editors.md) 包含本機重跑方式、輸出檔驗證與限制。
+
+部署後若需回復，可在版本控制中還原有問題的變更，通過驗收後將修正合併到 main，由同一工作流程重新部署。

@@ -1,0 +1,60 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { cutLayout, sourcePosition, shortsRange } = require('../public/assets/timeline.js');
+
+function shot(i, duration = 1, start = 1) {
+  return { sourceId: 1, enabled: true, start, end: start + duration, beatStart: i, beatEnd: i + 1 };
+}
+function beats(segments, transition = 0.2, fill = 'slow', limit = 10) {
+  return cutLayout(segments, transition, true, fill, () => limit);
+}
+
+test('Shorts respects the edited timeline and never pads the end', () => {
+  assert.deepEqual(shortsRange(90, 0), { start: 0, duration: 59 });
+  assert.deepEqual(shortsRange(90, 20), { start: 20, duration: 59 });
+  assert.deepEqual(shortsRange(90, 50), { start: 50, duration: 40 });
+  assert.equal(shortsRange(12, 0).duration, 12);
+  assert.equal(shortsRange(12, 12).duration, 0);
+});
+
+test('beat-centered fades never shorten the timeline', () => {
+  const clips = [0, 1, 2, 3].map(i => shot(i));
+  for (const seconds of [0, .2, .4]) {
+    const { items, totalDur } = beats(clips, seconds);
+    assert.equal(totalDur, 4);
+    for (let i = 1; i < 4; i++) {
+      assert.equal((items[i - 1].tEnd + items[i].tStart) / 2, i);
+      assert.equal(items[i].overlapIn, seconds);
+      assert.equal(sourcePosition(items[i], i).time, 1);
+    }
+  }
+  assert.equal(cutLayout(clips, .2, false).totalDur, 3.4);
+});
+
+test('missing handles affect only the adjacent transition', () => {
+  const { items, totalDur } = beats([shot(0), shot(1, 1, 0), shot(2), shot(3, 1, 9), shot(4)]);
+  assert.deepEqual(items.map(it => it.overlapIn), [0, 0, .2, .2, 0]);
+  assert.equal(totalDur, 5);
+});
+
+test('short sources fill their beat and the next clip returns to normal', () => {
+  for (const fill of ['slow', 'hold']) {
+    const { items, totalDur } = beats([shot(0, .6, 0), shot(1, .6, 0), shot(2)], .2, fill);
+    assert.equal(totalDur, 3);
+    const p = sourcePosition(items[0], .8);
+    assert.equal(p.held, fill === 'hold');
+    assert.equal(p.time, fill === 'hold' ? .6 : .48);
+    assert.equal(items[2].rate, 1);
+    assert.equal(items[2].tStart, 2);
+    assert.equal(sourcePosition(items[2], 2.5).time, 1.5);
+  }
+});
+
+test('fractional beats do not turn a supported fade into a hard cut', () => {
+  const clips = Array.from({ length: 30 }, (_, i) => ({
+    ...shot(i, .4, .2), beatStart: i * .4, beatEnd: (i + 1) * .4
+  }));
+  const { items, totalDur } = beats(clips, .4, 'slow', .8);
+  assert.ok(items.slice(1).every(it => it.overlapIn === .4 && it.rate === 1));
+  assert.ok(Math.abs(totalDur - 12) < 1e-6);
+});

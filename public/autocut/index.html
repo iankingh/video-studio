@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="../assets/editor.css">
   <script src="../assets/vendor/lucide.min.js"></script>
   <script src="../assets/media.js"></script>
+  <script src="../assets/timeline.js"></script>
+  <script src="../assets/recording.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -386,6 +388,13 @@
               <input id="sliderBeatMaxDur" type="range" min="4" max="60" step="1" value="12" class="w-full accent-emerald">
             </div>
 
+            <label class="beat-fill">素材短於節拍時
+              <select id="beatFill">
+                <option value="slow">自動慢動作</option>
+                <option value="hold">定格最後一幀</option>
+              </select>
+            </label>
+
             <div class="flex items-center justify-between pt-0.5">
               <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                 <input id="chkBeatKeepOrigAudio" type="checkbox" class="rounded border-studio-border bg-studio-bg text-emerald-500">
@@ -749,6 +758,7 @@
         // Export settings
         resolution: '1280x720',
         transitionSec: 0,
+        beatFill: 'slow',
         fitMode: 'contain',
         fps: 30,
 
@@ -1167,7 +1177,9 @@
         await ensureAudioContext();
         try {
           const arrBuf = await src.file.arrayBuffer();
-          const audioBuf = await audioCtx.decodeAudioData(arrBuf.slice(0));
+          if (state.cancelFlag) return false;
+          const audioBuf = await audioCtx.decodeAudioData(arrBuf);
+          if (state.cancelFlag) return false;
           const sr = audioBuf.sampleRate;
           const stepSec = 0.02; // 50 Hz envelope
           const hop = Math.max(1, Math.floor(sr * stepSec));
@@ -1180,6 +1192,10 @@
           const rmsArr = new Float32Array(bins);
           const dbArr = new Float32Array(bins);
           for (let i = 0; i < bins; i++) {
+            if (i && i % 2048 === 0) {
+              await new Promise(resolve => setTimeout(resolve, 0));
+              if (state.cancelFlag) return false;
+            }
             const start = i * hop;
             const end = Math.min(totalSamples, start + hop);
             let sumSq = 0;
@@ -1210,6 +1226,7 @@
           src.analyzedAudio = true;
           return true;
         } catch (e) {
+          if (state.cancelFlag) return false;
           src.hasAudio = false;
           src.audioDb = null;
           src.audioEnergy = null;
@@ -1310,7 +1327,7 @@
         await ensureAudioContext();
         try {
           const arrBuf = await file.arrayBuffer();
-          const audioBuf = await audioCtx.decodeAudioData(arrBuf.slice(0));
+          const audioBuf = await audioCtx.decodeAudioData(arrBuf);
           const sr = audioBuf.sampleRate;
           const ch0 = audioBuf.getChannelData(0);
           const ch1 = audioBuf.numberOfChannels > 1 ? audioBuf.getChannelData(1) : null;
@@ -1683,6 +1700,10 @@
             start = (used * 1.35) % Math.max(0.05, src.duration - Math.min(dur, src.duration - 0.1));
           }
           srcCursor.set(src.id, used + 1);
+          // Leave source handles for either supported fade whenever possible.
+          const spare = Math.max(0, src.duration - dur);
+          const handle = Math.min(0.2, spare / 2);
+          start = Math.max(handle, Math.min(spare - handle, start));
           const actualEnd = Math.min(src.duration, start + dur);
           segs.push({
             id: nextSegmentUid++,
@@ -1740,6 +1761,11 @@
             openModal('正在分析音軌波形...', '在本機使用 Web Audio API 解碼並計算每一幀音量 dBFS，完全不耗上傳流量。', true);
             updateModalProgress(35, '解碼音訊軌道...');
             const ok = await analyzeSourceAudio(src);
+            if (state.cancelFlag) {
+              closeModal();
+              showToast('已取消去靜音分析，保留原本剪輯', 'info');
+              return;
+            }
             if (!ok) {
               closeModal();
               showToast('此影片沒有可解碼的音軌，建議改用「場景鏡頭分割」模式', 'error');
@@ -1753,10 +1779,15 @@
             openModal('正在掃描影音高光...', '同時分析音量峰值與畫面動態變化，挑出最具張力的精華片段。', true);
             updateModalProgress(15, '分析音軌能量...');
             await analyzeSourceAudio(src);
+            if (state.cancelFlag) {
+              closeModal();
+              showToast('已取消高光掃描', 'info');
+              return;
+            }
             const okVis = await analyzeSourceVisual(src, (pct, txt) => {
               updateModalProgress(20 + Math.round(pct * 0.75), txt);
             });
-            if (!okVis) {
+            if (!okVis || state.cancelFlag) {
               closeModal();
               showToast('已取消高光掃描', 'info');
               return;
@@ -1769,7 +1800,7 @@
             const okVis = await analyzeSourceVisual(src, (pct, txt) => {
               updateModalProgress(Math.round(pct * 0.92), txt);
             });
-            if (!okVis) {
+            if (!okVis || state.cancelFlag) {
               closeModal();
               showToast('已取消鏡頭掃描', 'info');
               return;
@@ -1786,6 +1817,7 @@
             showToast(`音樂卡點完成！依 ${state.bgm.bpm || 120} BPM 產生 ${state.segments.length} 段對拍切換`, 'success');
           }
         } finally {
+          state.cancelFlag = false;
           state.isAnalyzing = false;
         }
       }
@@ -1793,26 +1825,14 @@
       // ==========================================
       // 7. Timeline Layout & Dual-Deck Playback Engine
       // ==========================================
+      // UI edits invalidate the layout. All frame consumers share one immutable snapshot.
+      let cachedLayout = null;
       function getCutTimelineLayout() {
-        const active = state.segments.filter(s => s.enabled && (s.end - s.start) > 0.05);
-        const trans = state.transitionSec;
-        const items = [];
-        let cursor = 0;
-
-        for (let i = 0; i < active.length; i++) {
-          const seg = active[i];
-          const dur = Math.max(0.05, seg.end - seg.start);
-          let overlap = 0;
-          if (i > 0 && trans > 0) {
-            const prevDur = items[i - 1].dur;
-            overlap = Math.min(trans, dur * 0.4, prevDur * 0.4);
-          }
-          const tStart = cursor - overlap;
-          const tEnd = tStart + dur;
-          items.push({ seg, index: i, tStart, tEnd, dur, overlapIn: overlap });
-          cursor = tEnd;
+        if (!cachedLayout) {
+          cachedLayout = cutLayout(state.segments, state.transitionSec,
+            state.mode === 'beatsync', state.beatFill, id => getSourceById(id)?.duration || 0);
         }
-        return { items, totalDur: Math.max(0, cursor) };
+        return cachedLayout;
       }
 
       function getCurrentTotalDuration() {
@@ -1902,7 +1922,18 @@
           return;
         }
 
-        const activeItems = layout.items.filter(it => t >= it.tStart - 0.001 && t <= it.tEnd + 0.001);
+        const activeItems = t >= layout.totalDur
+          ? [layout.items.at(-1)]
+          : layout.items.filter(it => t >= it.tStart && t < it.tEnd);
+        if (!state.isPlaying && !state.isExporting) {
+          for (const it of activeItems) {
+            const deck = getDeckForSegment(it.seg, it.index);
+            if (!deck) continue;
+            const { time } = sourcePosition(it, t);
+            const target = Math.min(time, deck.src.duration - .001);
+            if (Math.abs(deck.video.currentTime - target) > .015) deck.video.currentTime = target;
+          }
+        }
         if (activeItems.length === 0) {
           const last = layout.items[layout.items.length - 1];
           const d = getDeckForSegment(last.seg, last.index);
@@ -1914,13 +1945,7 @@
         if (activeItems.length === 1) {
           const it = activeItems[0];
           const d = getDeckForSegment(it.seg, it.index);
-          if (d) {
-            const srcTime = it.seg.start + Math.max(0, Math.min(it.dur, t - it.tStart));
-            if (!state.isPlaying && !state.isExporting && Math.abs(d.video.currentTime - srcTime) > 0.04) {
-              d.video.currentTime = srcTime;
-            }
-            drawVideoFitted(d.video, 1);
-          }
+          if (d) drawVideoFitted(d.video, 1);
           els.liveSegmentPill.textContent = `${it.seg.label} (${formatTime(it.seg.start)}–${formatTime(it.seg.end)})`;
           els.liveSegmentPill.classList.remove('hidden');
         } else {
@@ -1936,7 +1961,7 @@
           els.liveSegmentPill.classList.remove('hidden');
         }
 
-        drawAnalysisTimeline();
+        if (!state.isExporting) drawAnalysisTimeline();
       }
 
       function syncMediaForTime(t, layout) {
@@ -1946,6 +1971,7 @@
           const src = getActiveSource();
           if (!src) return;
           const v = src.decks[0];
+          if (v.playbackRate !== 1) v.playbackRate = 1;
           if (Math.abs(v.currentTime - t) > 0.25) v.currentTime = Math.min(src.duration - 0.02, t);
           if (v.paused) v.play().catch(() => {});
           if (src.gains[0] && audioCtx) src.gains[0].gain.setTargetAtTime(1.0, now, 0.015);
@@ -1961,8 +1987,9 @@
           const nd = getDeckForSegment(nextUpcoming.seg, nextUpcoming.index);
           if (nd && !activeItems.some(a => a.seg.sourceId === nextUpcoming.seg.sourceId && (a.index % 2) === nd.deckIdx)) {
             if (!nd.video.paused) nd.video.pause();
-            if (Math.abs(nd.video.currentTime - nextUpcoming.seg.start) > 0.08 && !nd.video.seeking) {
-              nd.video.currentTime = nextUpcoming.seg.start;
+            const entry = sourcePosition(nextUpcoming, nextUpcoming.tStart).time;
+            if (Math.abs(nd.video.currentTime - entry) > 0.015 && !nd.video.seeking) {
+              nd.video.currentTime = entry;
             }
             if (nd.gain && audioCtx) nd.gain.gain.setTargetAtTime(0, now, 0.01);
           }
@@ -1976,9 +2003,19 @@
           const d = getDeckForSegment(it.seg, it.index);
           if (!d) return;
           usedDecks.add(`${d.src.id}:${d.deckIdx}`);
-          const targetSrcTime = it.seg.start + Math.max(0, t - it.tStart);
-          if (Math.abs(d.video.currentTime - targetSrcTime) > 0.22 && !d.video.seeking) {
-            d.video.currentTime = Math.min(d.src.duration - 0.02, targetSrcTime);
+          const { time, held } = sourcePosition(it, t);
+          const target = Math.min(d.src.duration - .001, time);
+          // Very low playback rates may be unsupported. Seek individual frames instead.
+          const stepping = it.rate < .25;
+          if (held || stepping) {
+            d.video.pause();
+            if (!d.video.seeking && Math.abs(d.video.currentTime - target) > .001) d.video.currentTime = target;
+            if (d.gain && audioCtx) d.gain.gain.setTargetAtTime(0, now, .005);
+            return;
+          }
+          if (d.video.playbackRate !== it.rate) d.video.playbackRate = it.rate;
+          if (Math.abs(d.video.currentTime - target) > (d.video.paused ? .015 : .1) && !d.video.seeking) {
+            d.video.currentTime = target;
           }
           if (d.video.paused) d.video.play().catch(() => {});
 
@@ -2008,7 +2045,7 @@
 
         // Sync BGM in BeatSync mode
         if (state.mode === 'beatsync' && state.bgm.loaded) {
-          if (Math.abs(els.bgmAudioEl.currentTime - t) > 0.22) {
+          if (Math.abs(els.bgmAudioEl.currentTime - t) > (els.bgmAudioEl.paused ? .015 : .1)) {
             els.bgmAudioEl.currentTime = Math.min(state.bgm.duration - 0.02, t);
           }
           if (els.bgmAudioEl.paused) els.bgmAudioEl.play().catch(() => {});
@@ -2022,6 +2059,7 @@
       }
 
       async function startPlayback() {
+        if (state.isAnalyzing || state.isExporting) return;
         const total = getCurrentTotalDuration();
         if (total <= 0) {
           showToast('尚無可播放的內容，請先載入影片並執行分析', 'info');
@@ -2033,18 +2071,21 @@
         // Pre-seek initial deck before starting
         const layout = getCutTimelineLayout();
         if (state.previewMode === 'cut' && layout.items.length > 0) {
-          const cur = layout.items.find(it => state.currentTime >= it.tStart && state.currentTime <= it.tEnd) || layout.items[0];
-          const d = getDeckForSegment(cur.seg, cur.index);
-          if (d) await seekVideoTo(d.video, cur.seg.start + Math.max(0, state.currentTime - cur.tStart), 250);
+          const visible = layout.items.filter(it => state.currentTime >= it.tStart && state.currentTime < it.tEnd);
+          await Promise.all(visible.map(it => {
+            const d = getDeckForSegment(it.seg, it.index);
+            return d && seekVideoTo(d.video, sourcePosition(it, state.currentTime).time, 250);
+          }));
         }
-
+        if (state.isAnalyzing || state.isExporting) return;
+        syncMediaForTime(state.currentTime, layout);
         state.isPlaying = true;
         state.lastFrameTs = performance.now();
         updatePlayButtonUI();
 
         function tick(now) {
           if (!state.isPlaying) return;
-          const dt = Math.min(0.1, (now - state.lastFrameTs) / 1000);
+          const dt = Math.max(0, (now - state.lastFrameTs) / 1000);
           state.lastFrameTs = now;
           state.currentTime += dt;
 
@@ -2080,93 +2121,52 @@
       // ==========================================
       // 8. Export Engine (Video & EDL/JSON Cut List)
       // ==========================================
+      let exportController = null;
+
       async function startExport() {
         if (state.isExporting || state.isAnalyzing) return;
         const layout = getCutTimelineLayout();
-        if (layout.totalDur <= 0) {
-          showToast('沒有已啟用的保留片段可匯出，請先執行智慧分析', 'error');
-          return;
-        }
-        if (typeof MediaRecorder === 'undefined') {
-          showToast('您的瀏覽器不支援 MediaRecorder 影片匯出', 'error');
-          return;
-        }
-
+        const outputDuration = layout.totalDur;
+        if (!outputDuration) return showToast('沒有可匯出的片段', 'error');
         pausePlayback();
         state.previewMode = 'cut';
         updatePreviewToggleUI();
         syncCanvasSize();
-        await ensureAudioContext();
-
         state.isExporting = true;
-        state.cancelFlag = false;
         state.currentTime = 0;
-
-        // Pre-seek first two segments on ping-pong decks
-        for (let i = 0; i < Math.min(2, layout.items.length); i++) {
-          const it = layout.items[i];
-          const d = getDeckForSegment(it.seg, it.index);
-          if (d) await seekVideoTo(d.video, it.seg.start, 450);
-        }
-        if (state.mode === 'beatsync' && state.bgm.loaded) {
-          els.bgmAudioEl.currentTime = 0;
-        }
-
-        openModal(
-          `正在匯出精剪影片（${layout.items.length} 段）...`,
-          `輸出規格：${els.previewCanvas.width}×${els.previewCanvas.height} @ ${state.fps} FPS（${bestCodec.label}），請保持此分頁在前景以確保流暢錄製。`,
-          true
-        );
-
-        const canvasStream = els.previewCanvas.captureStream(state.fps);
-        const combinedStream = new MediaStream();
-        canvasStream.getVideoTracks().forEach(t => combinedStream.addTrack(t));
-        if (exportAudioDest) {
-          exportAudioDest.stream.getAudioTracks().forEach(t => combinedStream.addTrack(t));
-        }
-
-        const bitrate = els.previewCanvas.width >= 1920 ? 8000000 : 4800000;
-        const recOpts = { videoBitsPerSecond: bitrate };
-        if (bestCodec.mime) recOpts.mimeType = bestCodec.mime;
-
-        let recorder;
+        exportController = new AbortController();
+        const { signal } = exportController;
+        const canvas = els.previewCanvas;
+        openModal(`正在匯出精剪影片（${layout.items.length} 段）…`,
+          `${canvas.width}×${canvas.height} · ${state.fps} FPS · 請保持分頁在前景`, true);
         try {
-          try { recorder = new MediaRecorder(combinedStream, recOpts); }
-          catch (e) { recorder = new MediaRecorder(combinedStream); }
-        } catch (e) {
-          canvasStream.getTracks().forEach(t => t.stop());
-          state.isExporting = false;
-          closeModal();
-          showToast('無法啟動瀏覽器編碼器，請改用 Chrome 或 Edge', 'error');
-          return;
-        }
-
-        const chunks = [];
-        recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-        recorder.onerror = () => {
-          canvasStream.getTracks().forEach(t => t.stop());
-          state.isExporting = false;
-          pauseAllMedia();
-          closeModal();
-          showToast('錄製過程發生錯誤，已中止匯出', 'error');
-        };
-        recorder.onstop = () => {
-          canvasStream.getTracks().forEach(t => t.stop());
-          state.isExporting = false;
-          pauseAllMedia();
-
-          if (state.cancelFlag) {
-            closeModal();
-            showToast('已取消影片匯出', 'info');
-            return;
-          }
-
-          const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+          await ensureAudioContext();
+          await Promise.all(layout.items.slice(0, 2).map(it => {
+            const d = getDeckForSegment(it.seg, it.index);
+            return seekForExport(d.video, sourcePosition(it, it.tStart).time, signal);
+          }));
+          if (state.mode === 'beatsync' && state.bgm.loaded) els.bgmAudioEl.currentTime = 0;
+          signal.throwIfAborted();
+          renderPreviewAt(0);
+          const blob = await recordCanvas({
+            canvas, fps: state.fps, audio: exportAudioDest?.stream,
+            mime: bestCodec.mime, bitrate: canvas.width >= 1920 ? 8000000 : 4800000,
+            duration: outputDuration, signal,
+            frame(elapsed) {
+              state.currentTime = elapsed;
+              syncMediaForTime(elapsed, layout);
+              renderPreviewAt(elapsed);
+              updateTimeUI();
+              updateModalProgress(Math.floor(100 * elapsed / outputDuration), `${formatTime(elapsed)} / ${formatTime(outputDuration)}`);
+            }
+          });
+          signal.throwIfAborted();
+          state.currentTime = outputDuration;
           if (state.exportedUrl) URL.revokeObjectURL(state.exportedUrl);
           state.exportedUrl = URL.createObjectURL(blob);
 
           const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
-          const ext = (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+          const ext = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
 
           els.modalSpinner.classList.add('hidden');
           els.modalTitle.textContent = '自動精剪匯出完成！';
@@ -2176,50 +2176,26 @@
           els.btnCloseModal.classList.remove('hidden');
 
           els.exportedPreviewVideo.src = state.exportedUrl;
-          els.exportFileMeta.textContent = `${ext.toUpperCase()} · ${sizeMB} MB · ${formatTime(layout.totalDur)}`;
+          els.exportFileMeta.textContent = `${ext.toUpperCase()} · ${sizeMB} MB · ${formatTime(outputDuration)}`;
           els.btnDownloadResult.href = state.exportedUrl;
           els.btnDownloadResult.download = `AutoCut_${state.mode}_${Date.now()}.${ext}`;
           els.exportResultBox.classList.remove('hidden');
           showToast(`精剪影片匯出成功（${sizeMB} MB）`, 'success');
-        };
-
-        recorder.start(200);
-        let exportTime = 0;
-        let lastTs = performance.now();
-        syncMediaForTime(0, layout);
-
-        function exportLoop(now) {
-          if (state.cancelFlag) {
-            pauseAllMedia();
-            if (recorder.state !== 'inactive') recorder.stop();
-            return;
-          }
-          const dt = Math.min(0.08, (now - lastTs) / 1000);
-          lastTs = now;
-          exportTime += dt;
-
-          const pct = Math.min(99, Math.round((exportTime / layout.totalDur) * 100));
-          updateModalProgress(pct, `${formatTime(Math.min(exportTime, layout.totalDur))} / ${formatTime(layout.totalDur)}`);
-
-          state.currentTime = Math.min(exportTime, layout.totalDur);
+        } catch (err) {
+          closeModal();
+          if (signal.aborted) showToast('已取消影片匯出', 'info');
+          else showToast(err.message || '影片匯出失敗，請重試', 'error');
+        } finally {
+          pauseAllMedia();
+          exportController = null;
+          state.isExporting = false;
           updateTimeUI();
-
-          if (exportTime >= layout.totalDur) {
-            pauseAllMedia();
-            renderPreviewAt(layout.totalDur);
-            setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 120);
-            return;
-          }
-
-          syncMediaForTime(exportTime, layout);
-          renderPreviewAt(exportTime);
-          requestAnimationFrame(exportLoop);
+          renderPreviewAt(state.currentTime);
         }
-        requestAnimationFrame(exportLoop);
       }
 
       function exportCutListJson() {
-        const enabled = state.segments.filter(s => s.enabled);
+        const enabled = getCutTimelineLayout().items;
         if (enabled.length === 0) {
           showToast('尚未產生任何保留片段', 'info');
           return;
@@ -2228,7 +2204,7 @@
           tool: 'AutoCut Studio',
           mode: state.mode,
           exportedAt: new Date().toISOString(),
-          segments: enabled.map((seg, idx) => {
+          segments: enabled.map(({ seg, tStart, tEnd, rate, full }, idx) => {
             const src = getSourceById(seg.sourceId);
             return {
               order: idx + 1,
@@ -2237,6 +2213,10 @@
               inSec: seg.start,
               outSec: seg.end,
               durationSec: Number((seg.end - seg.start).toFixed(2)),
+              timelineStartSec: Number(tStart.toFixed(3)),
+              timelineEndSec: Number(tEnd.toFixed(3)),
+              playbackRate: rate,
+              holdLastFrame: !full && rate === 1,
               reason: seg.reason
             };
           })
@@ -2520,10 +2500,10 @@
             }
           });
         } else if (isBeat && state.bgm.loaded) {
-          state.segments.forEach((seg, idx) => {
-            if (!seg.enabled || seg.beatStart == null) return;
-            const x1 = (seg.beatStart / refDur) * W;
-            const x2 = (seg.beatEnd / refDur) * W;
+          getCutTimelineLayout().items.forEach((it, idx) => {
+            const start = it.tStart + it.lead;
+            const x1 = (start / refDur) * W;
+            const x2 = ((start + it.span) / refDur) * W;
             actx2d.fillStyle = idx % 2 === 0 ? 'rgba(245, 158, 11, 0.18)' : 'rgba(16, 185, 129, 0.14)';
             actx2d.fillRect(x1, 0, Math.max(2, x2 - x1), H);
             actx2d.strokeStyle = 'rgba(245, 158, 11, 0.7)';
@@ -2633,6 +2613,8 @@
       // 11. UI Rendering & Synchronization
       // ==========================================
       function updateAllUI() {
+        cachedLayout = null;
+        state.currentTime = Math.min(state.currentTime, getCurrentTotalDuration());
         const meta = MODE_META[state.mode];
         els.modeHintPill.textContent = meta.hint;
         els.paramsTitle.innerHTML = `<i data-lucide="settings-2" class="w-4 h-4 text-amber-400"></i> ${meta.title}`;
@@ -2991,6 +2973,12 @@
         els.valBeatMaxDur.textContent = `${state.params.beatMaxDur} 秒`;
         recomputeSegmentsForCurrentMode(false);
       });
+      document.getElementById('beatFill').addEventListener('change', e => {
+        pausePlayback();
+        state.beatFill = e.target.value;
+        updateAllUI();
+        renderPreviewAt(state.currentTime);
+      });
       els.chkBeatKeepOrigAudio.addEventListener('change', e => {
         state.params.beatKeepOrigAudio = e.target.checked;
       });
@@ -3004,6 +2992,7 @@
       els.selectTransition.addEventListener('change', e => {
         state.transitionSec = Number(e.target.value);
         updateAllUI();
+        renderPreviewAt(state.currentTime);
       });
       els.selectFitMode.addEventListener('change', e => {
         state.fitMode = e.target.value;
@@ -3145,7 +3134,6 @@
         if (seg) {
           pausePlayback();
           seg.enabled = cb.checked;
-          state.currentTime = Math.min(state.currentTime, getCurrentTotalDuration());
           updateAllUI();
           renderPreviewAt(state.currentTime);
         }
@@ -3231,11 +3219,12 @@
       });
 
       // Modal buttons
-      els.btnCancelModal.addEventListener('click', () => { state.cancelFlag = true; });
+      els.btnCancelModal.addEventListener('click', () => { state.cancelFlag = true; exportController?.abort(); });
       els.btnCloseModal.addEventListener('click', closeModal);
 
       // Keyboard Shortcuts
       window.addEventListener('keydown', e => {
+        if (!els.modalOverlay.classList.contains('hidden') || state.isAnalyzing || state.isExporting) return;
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
         if (e.code === 'Space') {
           e.preventDefault();
