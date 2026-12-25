@@ -81,10 +81,10 @@ export function applyAudioMasks(block, blockStartTime, audioMasks) {
 export async function encodeTimeline({ canvas, fps, mime, bitrate, start, duration, shots, muted,
   bgm, audioMasks, signal, draw, progress }) {
   const end = start + duration;
-  const mp4 = mime.startsWith('video/mp4');
-  const codec = mp4 ? 'avc' : 'vp8';
-  const audioCodec = mp4 ? 'aac' : 'opus';
-  if (!await canEncodeVideo(codec, { width: canvas.width, height: canvas.height, bitrate })) return null;
+  let mp4 = mime.startsWith('video/mp4');
+  const videoConfig = { width: canvas.width, height: canvas.height, bitrate };
+  const audioConfig = { sampleRate, numberOfChannels: 2 };
+  if (!await canEncodeVideo(mp4 ? 'avc' : 'vp8', videoConfig)) return null;
   const clips = shots.filter(s => s.end > start && s.start < end);
   if (!muted && bgm?.volume && (!bgm.file || !Number.isFinite(bgm.duration) || bgm.duration <= 0)) return null;
   if (!muted && bgm?.volume) {
@@ -123,7 +123,15 @@ export async function encodeTimeline({ canvas, fps, mime, bitrate, start, durati
       }
     }
     if (!videos.length) return null;
-    if (sounds.length && !await canEncodeAudio(audioCodec, { sampleRate, numberOfChannels: 2 })) return null;
+    if (sounds.length && !await canEncodeAudio(mp4 ? 'aac' : 'opus', audioConfig)) {
+      // A real-time recording can skip short cuts. Preserve every frame when
+      // the browser can encode the complete multi-shot timeline as WebM.
+      if (!mp4 || videos.length < 2 || !await canEncodeVideo('vp8', videoConfig)
+          || !await canEncodeAudio('opus', audioConfig)) return null;
+      mp4 = false;
+    }
+    const codec = mp4 ? 'avc' : 'vp8';
+    const audioCodec = mp4 ? 'aac' : 'opus';
     const target = new BufferTarget();
     output = new Output({ target, format: mp4 ? new Mp4OutputFormat() : new WebMOutputFormat() });
     const video = new CanvasSource(canvas, { codec, bitrate, keyFrameInterval: 2 });

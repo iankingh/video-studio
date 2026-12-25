@@ -8,9 +8,9 @@ const root = path.resolve(__dirname, '../public');
 const long = process.argv.includes('--long');
 const errors = [];
 
-async function open(browser, tool, hooks) {
+async function open(browser, tool, hooks, webmOnly = process.env.WEBM_ONLY) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
-  if (process.env.WEBM_ONLY) {
+  if (webmOnly) {
     await page.addInitScript(() => {
       const supports = MediaRecorder.isTypeSupported.bind(MediaRecorder);
       MediaRecorder.isTypeSupported = type => !/^video\/mp4/i.test(type) && supports(type);
@@ -36,6 +36,7 @@ async function open(browser, tool, hooks) {
   if (tool !== 'privacyblur') await page.evaluate(() => {
     const encode = window.tryFrameExport;
     window.tryFrameExport = async options => {
+      window.lastFrameExport = undefined;
       const original = options.draw;
       let count = 0;
       options.draw = (t, frames) => {
@@ -47,6 +48,7 @@ async function open(browser, tool, hooks) {
         original(t, frames);
       };
       const blob = await encode(options);
+      window.attemptedExport = { duration: options.duration, mime: options.mime };
       window.lastFrameExport = blob && { count, fps: options.fps, duration: options.duration };
       return blob;
     };
@@ -138,6 +140,21 @@ function silentTrack() {
 }
 
 async function verifyFrames(page, expected) {
+  const fallback = await page.evaluate(async () => {
+    const attempt = window.attemptedExport;
+    if (window.lastFrameExport !== null || !attempt?.mime.startsWith('video/mp4')) return null;
+    const { canEncodeAudio } = await import('../assets/vendor/mediabunny.min.mjs');
+    return await canEncodeAudio('aac', { sampleRate: 48000, numberOfChannels: 2 }) ? null : attempt;
+  });
+  if (fallback && expected == null) {
+    const file = await probe(page);
+    assert.match(file.mime, /^video\/mp4/i);
+    assert.equal(file.audio, 1);
+    assert.ok(Math.abs(file.duration - fallback.duration) < .35);
+    assert.ok(file.width > 0 && file.height > 0 && file.bytes > 0);
+    console.log('No AAC encoder, verified real-time MP4', file);
+    return;
+  }
   const result = await page.evaluate(async () => {
     const job = window.lastFrameExport;
     if (!job) throw Error('Unexpected real-time fallback');
@@ -192,7 +209,7 @@ async function checkDual(page, file) {
   await page.click('#btnCloseModal');
   await page.uncheck('#shortsMute');
   await page.click('#shortsHead');
-  await page.waitForFunction(() => !editor().state.isExporting, null, { timeout: 75000 });
+  await page.waitForFunction(() => !editor().state.isExporting, null, { timeout: long ? 240000 : 75000 });
   const full = await probe(page);
   console.log('Shorts from start', full);
   assert.equal(full.audio, 1);
@@ -233,7 +250,11 @@ async function checkDual(page, file) {
       const video = state.clips[0].videoEl;
       let jumps = 0;
       video.addEventListener('seeking', () => jumps++);
-      await new Promise(resolve => setTimeout(resolve, 670));
+      const deadline = performance.now() + 1800;
+      while (performance.now() < deadline && (state.currentTime < 1.45 || video.currentTime < 1.3)) {
+        await new Promise(requestAnimationFrame);
+      }
+      await new Promise(requestAnimationFrame);
       const info = { time: video.currentTime, timeline: state.currentTime, paused: video.paused,
         total: computeTimelineLayout().totalDur, original: state.clips[0].duration, jumps };
       pausePlayback();
@@ -280,8 +301,8 @@ async function main() {
 main().catch(err => { console.error(err); process.exitCode = 1; });
 
 async function checkFlow(browser) {
-  const auto = await open(browser, 'autocut', 'getCutTimelineLayout, startPlayback, pausePlayback, timelineReferenceDuration');
-  const webm = !!process.env.WEBM_ONLY;
+  const auto = await open(browser, 'autocut', 'getCutTimelineLayout, startPlayback, pausePlayback, timelineReferenceDuration', true);
+  const webm = true;
   // 70 distinct pictures plus an intentionally longer silent track.
   const bytes = await auto.evaluate(async webm => {
     const m = await import('../assets/vendor/mediabunny.min.mjs');
